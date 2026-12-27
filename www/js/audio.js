@@ -1,45 +1,84 @@
 /* ==========================================================================
-   NAVAL COMMAND — Web Audio API Tactical Sound & BGM Engine
-   外部音声ファイルなしで、効果音および硬派ミリタリー＆戦術ソナーBGMを合成します。
+   NAVAL COMMAND — Web Audio API Military Naval March BGM & SFX Engine
+   金管ブラス合奏（トランペット／ホルン／トロンボーン）＋軍楽スネアロール＋ティンパニで
+   重厚な海軍ミリタリーマーチを外部ファイルなしで合成します。
    ========================================================================== */
 
 (function (global) {
   'use strict';
 
-  // D minor tactical scale frequencies (Hz)
-  const NOTE = {
-    A1: 55.00, Bb1: 58.27, C2: 65.41, D2: 73.42, E2: 82.41, F2: 87.31, G2: 98.00, A2: 110.00,
-    D3: 146.83, E3: 164.81, F3: 174.61, G3: 196.00, A3: 220.00, Bb3: 233.08, C4: 261.63,
-    D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00
+  // C Minor / Bb Major 軍楽マーチ音階 (Hz)
+  const N = {
+    G1: 49.00, Ab1: 51.91, Bb1: 58.27, C2: 65.41, D2: 73.42, Eb2: 77.78, F2: 87.31, G2: 98.00,
+    Ab2: 103.83, Bb2: 116.54, C3: 130.81, D3: 146.83, Eb3: 155.56, F3: 174.61, G3: 196.00,
+    Ab3: 207.65, Bb3: 233.08, B3: 246.94, C4: 261.63, D4: 293.66, Eb4: 311.13, F4: 349.23,
+    G4: 392.00, Ab4: 415.30, Bb4: 466.16, C5: 523.25
   };
 
-  // 戦闘フェーズ：16ステップ×2小節（32ステップ）のベース＆メロディ＆スネアパターン
-  const BATTLE_BASS = [
-    NOTE.D2, 0, NOTE.D2, 0, NOTE.D2, 0, NOTE.F2, NOTE.G2,
-    NOTE.D2, 0, NOTE.D2, 0, NOTE.C2, 0, NOTE.A1, 0,
-    NOTE.Bb1, 0, NOTE.Bb1, 0, NOTE.Bb1, 0, NOTE.C2, 0,
-    NOTE.A1, 0, NOTE.A1, NOTE.C2, NOTE.E2, 0, NOTE.A1, 0
+  // =========================================================================
+  // 交戦フェーズ：堂々たる海軍ミリタリーマーチ（64ステップ = 4小節×16分音符）
+  // =========================================================================
+  // トランペット主旋律（ファンファーレ＆勇壮マーチ）
+  const MARCH_TRUMPET = [
+    // Bar 1 (Cm): ター・タタ・ターン！タ・タ・ターン！
+    [N.C4, 3], 0, 0, [N.G3, 1], [N.C4, 2], 0, [N.Eb4, 2], 0,
+    [N.G4, 4], 0, 0, 0, [N.F4, 2], 0, [N.Eb4, 2], 0,
+    // Bar 2 (Ab -> G): 力強く上昇→決める
+    [N.F4, 3], 0, 0, [N.Eb4, 1], [N.D4, 2], 0, [N.C4, 2], 0,
+    [N.D4, 4], 0, 0, 0, [N.G3, 2], 0, [N.B3, 2], 0,
+    // Bar 3 (Cm -> Fm): 高音へ駆け上がる軍艦ファンファーレ
+    [N.C4, 3], 0, 0, [N.Eb4, 1], [N.G4, 2], 0, [N.Bb4, 2], 0,
+    [N.C5, 4], 0, 0, 0, [N.Bb4, 2], 0, [N.Ab4, 2], 0,
+    // Bar 4 (G7 -> Cm): 堂々のキメ＆スネアロール繋ぎ
+    [N.G4, 3], 0, 0, [N.F4, 1], [N.Eb4, 2], 0, [N.D4, 2], 0,
+    [N.C4, 6], 0, 0, 0, 0, 0, [N.G3, 1], [N.G3, 1]
   ];
 
-  const BATTLE_LEAD = [
-    NOTE.D4, 0, 0, NOTE.F4, 0, 0, NOTE.E4, 0,
-    NOTE.D4, 0, NOTE.C4, 0, NOTE.A3, 0, 0, 0,
-    NOTE.Bb3, 0, 0, NOTE.D4, 0, 0, NOTE.C4, 0,
-    NOTE.A3, 0, 0, 0, NOTE.E4, 0, 0, 0
+  // トロンボーン＆チューバ低音（行進曲の力強い1拍・3拍ベース）
+  const MARCH_TUBA = [
+    [N.C2, 3], 0, 0, 0, [N.G2, 3], 0, 0, 0, [N.C2, 3], 0, 0, 0, [N.Eb2, 2], 0, [N.G2, 2], 0,
+    [N.Ab1, 3], 0, 0, 0, [N.Eb2, 3], 0, 0, 0, [N.G1, 3], 0, 0, 0, [N.D2, 2], 0, [N.G2, 2], 0,
+    [N.C2, 3], 0, 0, 0, [N.G2, 3], 0, 0, 0, [N.F2, 3], 0, 0, 0, [N.C2, 2], 0, [N.Ab1, 2], 0,
+    [N.G1, 3], 0, 0, 0, [N.G2, 2], 0, [N.F2, 2], 0, [N.C2, 4], 0, 0, 0, [N.G1, 2], 0, [N.G1, 2], 0
   ];
 
-  // 軍楽スネアパターン（1=弱, 2=強アクセント）
-  const BATTLE_SNARE = [
-    2, 0, 0, 1, 2, 0, 1, 0,
-    2, 0, 1, 1, 2, 0, 0, 1,
-    2, 0, 0, 1, 2, 0, 1, 0,
-    2, 1, 1, 0, 2, 1, 2, 0
+  // ホルン中音ハーモニー（裏打ち＆和音厚み）
+  const MARCH_HORN = [
+    0, 0, [N.G3, 2], 0, 0, 0, [N.G3, 2], 0, 0, 0, [N.C4, 2], 0, 0, 0, [N.G3, 2], 0,
+    0, 0, [N.Ab3, 2], 0, 0, 0, [N.Ab3, 2], 0, 0, 0, [N.G3, 2], 0, 0, 0, [N.G3, 2], 0,
+    0, 0, [N.G3, 2], 0, 0, 0, [N.C4, 2], 0, 0, 0, [N.Ab3, 2], 0, 0, 0, [N.Ab3, 2], 0,
+    0, 0, [N.G3, 2], 0, 0, 0, [N.G3, 2], 0, [N.G3, 4], 0, 0, 0, 0, 0, 0, 0
   ];
 
-  // 配置フェーズ：静かな深海ベース（16ステップ）
-  const DEPLOY_BASS = [
-    NOTE.D2, 0, 0, 0, 0, 0, 0, 0,
-    NOTE.C2, 0, 0, 0, NOTE.A1, 0, 0, 0
+  // 軍楽隊マーチング・スネア（1=弱打, 2=強アクセント, 3=タタタ・ロール連打）
+  const MARCH_SNARE = [
+    2, 0, 0, 1, 2, 0, 1, 1, 2, 0, 0, 1, 2, 1, 1, 1,
+    2, 0, 0, 1, 2, 0, 1, 1, 2, 0, 3, 0, 2, 0, 1, 1,
+    2, 0, 0, 1, 2, 0, 1, 1, 2, 0, 0, 1, 2, 1, 1, 1,
+    2, 0, 3, 0, 2, 0, 3, 0, 2, 0, 0, 0, 3, 3, 2, 0
+  ];
+
+  // ティンパニ（1=通常, 2=強打）
+  const MARCH_TIMPANI = [
+    [N.C2, 2], 0, 0, 0, 0, 0, 0, 0, [N.G2, 1], 0, 0, 0, 0, 0, 0, 0,
+    [N.Ab1, 2], 0, 0, 0, 0, 0, 0, 0, [N.G1, 2], 0, 0, 0, [N.G1, 1], 0, [N.G1, 1], 0,
+    [N.C2, 2], 0, 0, 0, 0, 0, 0, 0, [N.F2, 2], 0, 0, 0, 0, 0, 0, 0,
+    [N.G1, 2], 0, 0, 0, [N.G1, 1], 0, [N.G1, 1], 0, [N.C2, 2], 0, 0, 0, [N.G1, 1], [N.G1, 1], [N.G1, 2], 0
+  ];
+
+  // =========================================================================
+  // 配置フェーズ：出撃前の重厚な軍艦行進（32ステップ = 2小節）
+  // =========================================================================
+  const DEPLOY_HORN = [
+    [N.C3, 8], 0, 0, 0, 0, 0, 0, 0,
+    [N.G2, 8], 0, 0, 0, 0, 0, 0, 0,
+    [N.Ab2, 8], 0, 0, 0, 0, 0, 0, 0,
+    [N.G2, 6], 0, 0, 0, 0, 0, [N.G2, 2], 0
+  ];
+
+  const DEPLOY_SNARE = [
+    2, 0, 0, 1, 1, 0, 0, 0, 2, 0, 0, 1, 1, 0, 1, 1,
+    2, 0, 0, 1, 1, 0, 0, 0, 2, 0, 3, 0, 2, 0, 0, 0
   ];
 
   class NavalAudio {
@@ -113,11 +152,11 @@
       }
       if (!this.bgmGain && this.ctx) {
         this.bgmGain = this.ctx.createGain();
-        this.bgmGain.gain.value = 0.32;
+        this.bgmGain.gain.value = 0.28;
         this.bgmGain.connect(this.ctx.destination);
       }
       if (!this.snareBuffer && this.ctx) {
-        this.snareBuffer = this._noiseBuffer(this.ctx, 0.14);
+        this.snareBuffer = this._noiseBuffer(this.ctx, 0.16);
       }
       return this.ctx;
     }
@@ -142,10 +181,11 @@
         const now = ctx.currentTime;
         this.bgmGain.gain.cancelScheduledValues(now);
         this.bgmGain.gain.setValueAtTime(0.001, now);
-        this.bgmGain.gain.linearRampToValueAtTime(0.32, now + 0.45);
+        this.bgmGain.gain.linearRampToValueAtTime(0.28, now + 0.45);
       }
 
-      const stepMs = this.bgmMode === 'battle' ? 128 : 260;
+      // 軍艦行進曲テンポ（交戦: BPM 112 -> 16分音符 134ms / 配置: ゆっくり 175ms）
+      const stepMs = this.bgmMode === 'battle' ? 134 : 175;
       this._tickBgm();
       this.bgmTimer = setInterval(() => this._tickBgm(), stepMs);
     }
@@ -170,137 +210,162 @@
       const now = ctx.currentTime;
 
       if (this.bgmMode === 'deploy') {
-        const idx = this.bgmStep % DEPLOY_BASS.length;
-        const bassFreq = DEPLOY_BASS[idx];
-        if (bassFreq) {
-          this._playBgmBass(ctx, now, bassFreq, 1.4, 0.24);
+        const stepSec = 0.175;
+        const idx = this.bgmStep % DEPLOY_HORN.length;
+        const horn = DEPLOY_HORN[idx];
+        const snare = DEPLOY_SNARE[idx];
+
+        if (horn) {
+          this._playBrass(ctx, now, horn[0], horn[1] * stepSec, 0.16, 620, 0.06);
+          this._playBrass(ctx, now, horn[0] * 1.5, horn[1] * stepSec, 0.08, 720, 0.08);
         }
-        // 16ステップごとに静かな遠方ソナーパルス
-        if (idx === 0) {
-          this._playBgmSonarPulse(ctx, now, 1320, 0.06);
+        if (snare === 1) this._playMarchSnare(ctx, now, 0.075);
+        if (snare === 2) this._playMarchSnare(ctx, now, 0.14);
+        if (snare === 3) this._playSnareRoll(ctx, now, stepSec * 1.8, 0.11);
+        if (idx % 8 === 0) {
+          this._playTimpani(ctx, now, idx === 16 ? N.Ab1 : N.C2, 0.22);
         }
+
         this.bgmStep += 1;
         return;
       }
 
       if (this.bgmMode === 'battle') {
-        const idx = this.bgmStep % BATTLE_BASS.length;
-        const bassFreq = BATTLE_BASS[idx];
-        const leadFreq = BATTLE_LEAD[idx];
-        const snareLvl = BATTLE_SNARE[idx];
+        const stepSec = 0.134;
+        const idx = this.bgmStep % MARCH_TRUMPET.length;
+        const trp = MARCH_TRUMPET[idx];
+        const tuba = MARCH_TUBA[idx];
+        const horn = MARCH_HORN[idx];
+        const snare = MARCH_SNARE[idx];
+        const timp = MARCH_TIMPANI[idx];
 
-        if (bassFreq) {
-          this._playBgmBass(ctx, now, bassFreq, 0.22, 0.34);
+        if (trp) {
+          // 堂々たるトランペット主旋律（金管ブライトネス強め）
+          this._playBrass(ctx, now, trp[0], trp[1] * stepSec * 0.92, 0.17, 1950, 0.025);
         }
-        if (leadFreq) {
-          this._playBgmLead(ctx, now, leadFreq, 0.34, 0.13);
+        if (horn) {
+          // ホルン裏打ちハーモニー
+          this._playBrass(ctx, now, horn[0], horn[1] * stepSec * 0.85, 0.11, 980, 0.03);
         }
-        if (snareLvl > 0) {
-          this._playBgmSnare(ctx, now, snareLvl === 2 ? 0.16 : 0.075);
+        if (tuba) {
+          // チューバ／トロンボーン重低音
+          this._playBrass(ctx, now, tuba[0], tuba[1] * stepSec * 0.9, 0.25, 420, 0.02);
         }
-        // キック（4つ打ちの重低音パルス）
-        if (idx % 4 === 0) {
-          this._playBgmKick(ctx, now, 0.26);
+        if (timp) {
+          this._playTimpani(ctx, now, timp[0], timp[1] === 2 ? 0.30 : 0.18);
         }
-        // 32ステップごとにソナーの緊張アクセント
-        if (idx === 0) {
-          this._playBgmSonarPulse(ctx, now, 1480, 0.055);
+        if (snare === 1) {
+          this._playMarchSnare(ctx, now, 0.09);
+        } else if (snare === 2) {
+          this._playMarchSnare(ctx, now, 0.19);
+        } else if (snare === 3) {
+          // 軍楽隊の「タタタッ！」スネアロール
+          this._playSnareRoll(ctx, now, stepSec * 1.9, 0.16);
         }
 
         this.bgmStep += 1;
       }
     }
 
-    _playBgmBass(ctx, now, freq, dur, vol) {
-      const osc = ctx.createOscillator();
+    /**
+     * 金管ブラス合奏シンセ（2本デチューンSawtooth＋ブラス特有のフィルター立ち上がり）
+     */
+    _playBrass(ctx, now, freq, dur, vol, peakCutoff, attackSec) {
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
       const filter = ctx.createBiquadFilter();
       const gain = ctx.createGain();
 
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(freq, now);
+      osc1.type = 'sawtooth';
+      osc2.type = 'sawtooth';
+      osc1.frequency.setValueAtTime(freq, now);
+      osc2.frequency.setValueAtTime(freq * 1.0045, now); // 合奏の厚み（わずかなデチューン）
 
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(340, now);
-      filter.frequency.exponentialRampToValueAtTime(140, now + dur);
+      filter.Q.value = 1.8;
+      filter.frequency.setValueAtTime(Math.max(180, peakCutoff * 0.35), now);
+      filter.frequency.exponentialRampToValueAtTime(peakCutoff, now + attackSec + 0.03);
+      filter.frequency.exponentialRampToValueAtTime(Math.max(220, peakCutoff * 0.55), now + dur);
 
       gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(vol, now + 0.015);
+      gain.gain.linearRampToValueAtTime(vol, now + attackSec);
+      gain.gain.setValueAtTime(vol * 0.85, now + Math.max(attackSec + 0.01, dur * 0.78));
       gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
 
-      osc.connect(filter);
+      osc1.connect(filter);
+      osc2.connect(filter);
       filter.connect(gain);
       gain.connect(this.bgmGain);
-      osc.start(now);
-      osc.stop(now + dur + 0.02);
+
+      osc1.start(now);
+      osc2.start(now);
+      osc1.stop(now + dur + 0.03);
+      osc2.stop(now + dur + 0.03);
     }
 
-    _playBgmLead(ctx, now, freq, dur, vol) {
+    /**
+     * 軍楽ティンパニ（重く響く皮の低音）
+     */
+    _playTimpani(ctx, now, freq, vol) {
       const osc = ctx.createOscillator();
-      const filter = ctx.createBiquadFilter();
       const gain = ctx.createGain();
-
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.setValueAtTime(freq * 1.35, now);
+      osc.frequency.exponentialRampToValueAtTime(freq, now + 0.06);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.92, now + 0.32);
 
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(1100, now);
-
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(vol, now + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-
-      osc.connect(filter);
-      filter.connect(gain);
-      gain.connect(this.bgmGain);
-      osc.start(now);
-      osc.stop(now + dur + 0.02);
-    }
-
-    _playBgmKick(ctx, now, vol) {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(115, now);
-      osc.frequency.exponentialRampToValueAtTime(38, now + 0.11);
       gain.gain.setValueAtTime(vol, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+
       osc.connect(gain);
       gain.connect(this.bgmGain);
       osc.start(now);
-      osc.stop(now + 0.13);
+      osc.stop(now + 0.36);
     }
 
-    _playBgmSnare(ctx, now, vol) {
+    /**
+     * マーチング・スネア単打（スナッピーノイズ＋胴の鳴り）
+     */
+    _playMarchSnare(ctx, now, vol) {
       if (!this.snareBuffer) return;
+
       const src = ctx.createBufferSource();
       src.buffer = this.snareBuffer;
-
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(1850, now);
-      filter.Q.value = 1.2;
-
-      const gain = ctx.createGain();
-      gain.gain.setValueAtTime(vol, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-
-      src.connect(filter);
-      filter.connect(gain);
-      gain.connect(this.bgmGain);
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'bandpass';
+      hp.frequency.setValueAtTime(2100, now);
+      hp.Q.value = 0.9;
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(vol, now);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      src.connect(hp);
+      hp.connect(nGain);
+      nGain.connect(this.bgmGain);
       src.start(now);
+
+      const body = ctx.createOscillator();
+      const bGain = ctx.createGain();
+      body.type = 'triangle';
+      body.frequency.setValueAtTime(210, now);
+      body.frequency.exponentialRampToValueAtTime(125, now + 0.05);
+      bGain.gain.setValueAtTime(vol * 0.55, now);
+      bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+      body.connect(bGain);
+      bGain.connect(this.bgmGain);
+      body.start(now);
+      body.stop(now + 0.07);
     }
 
-    _playBgmSonarPulse(ctx, now, freq, vol) {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now);
-      gain.gain.setValueAtTime(vol, now);
-      gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.65);
-      osc.connect(gain);
-      gain.connect(this.bgmGain);
-      osc.start(now);
-      osc.stop(now + 0.68);
+    /**
+     * 軍楽隊スネアロール（「タタタッ！」4連打クレッシェンド）
+     */
+    _playSnareRoll(ctx, now, totalSec, peakVol) {
+      const hits = 4;
+      const gap = totalSec / hits;
+      for (let i = 0; i < hits; i++) {
+        const v = peakVol * (0.45 + 0.55 * (i / (hits - 1)));
+        this._playMarchSnare(ctx, now + i * gap, v);
+      }
     }
 
     // ==================== 効果音 (SE) ====================
@@ -418,18 +483,22 @@
       const ctx = this._ensureContext();
       if (!ctx) return;
       const now = ctx.currentTime;
-      const notes = [440, 554.37, 659.25, 880];
+      const notes = [392, 523.25, 659.25, 783.99];
       notes.forEach((freq, i) => {
         const osc = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
         const gain = ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(freq, now + i * 0.12);
-        gain.gain.setValueAtTime(0.14, now + i * 0.12);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.12 + 0.35);
-        osc.connect(gain);
+        osc.type = 'sawtooth';
+        filter.type = 'lowpass';
+        filter.frequency.value = 1800;
+        osc.frequency.setValueAtTime(freq, now + i * 0.13);
+        gain.gain.setValueAtTime(0.14, now + i * 0.13);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.13 + 0.42);
+        osc.connect(filter);
+        filter.connect(gain);
         gain.connect(ctx.destination);
-        osc.start(now + i * 0.12);
-        osc.stop(now + i * 0.12 + 0.36);
+        osc.start(now + i * 0.13);
+        osc.stop(now + i * 0.13 + 0.44);
       });
     }
 
@@ -437,7 +506,7 @@
       const ctx = this._ensureContext();
       if (!ctx) return;
       const now = ctx.currentTime;
-      const notes = [330, 293.66, 246.94, 196];
+      const notes = [311.13, 293.66, 261.63, 196];
       notes.forEach((freq, i) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
