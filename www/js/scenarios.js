@@ -227,25 +227,71 @@
       code: 'STAGE 03',
       era: '1942年',
       title: 'ミッドウェイ海戦',
-      subtitle: '空母決戦・艦載機＆偵察機',
+      subtitle: '3フェーズ作戦・退却＆増援＆損傷引継',
       themeClass: 'theme-midway',
       difficulty: 'normal',
-      summary: '空母3隻同士の航空決戦！艦上偵察機と艦載爆撃機編隊が解禁。ただし空母全滅で発艦不能！',
-      briefing: '1942年6月、ミッドウェイ沖。空母が主役の時代が到来しました。「艦上偵察機」は3×3海域を索敵（ターン消費なし）、「艦載爆撃機編隊」は3×3内のランダム2〜3マスを広域爆撃します（3ターンごとに再出撃可）。自軍空母が全滅すると航空機が使えなくなるため、敵空母を先に沈めよ！',
-      tags: ['空母3隻決戦', '偵察機＆爆撃機', '空母喪失ルール'],
+      summary: '全3フェーズの空母決戦！空母が沈む前に戦略退却で温存し、損傷を引き継ぎつつ増援艦隊と決戦せよ！',
+      briefing: '1942年6月、ミッドウェイ沖（全3フェーズ）。生き残った艦は被弾ダメージが応急修理で半減（最低1残る）して次フェーズへ引き継がれ、沈んだ艦は戻りません。「戦略退却」で空母を温存するか、完全勝利ボーナスで修理強化を狙うかは提督の決断次第！第2・第3フェーズでは新艦隊の増援と緊急増援も参戦します。',
+      tags: ['全3フェーズ', '戦略退却＆増援', '損傷引き継ぎ'],
       playerFleet: [
         { id: 'akagi', name: '赤城', code: 'CV', shipType: '空母', size: 5, isCarrier: true },
         { id: 'kaga', name: '加賀', code: 'CV', shipType: '空母', size: 4, isCarrier: true },
-        { id: 'hiryu', name: '飛龍', code: 'CV', shipType: '空母', size: 4, isCarrier: true },
         { id: 'tone', name: '利根', code: 'CA', shipType: '重巡', size: 3, isCarrier: false },
         { id: 'arashi', name: '嵐', code: 'DD', shipType: '駆逐艦', size: 2, isCarrier: false }
       ],
       enemyFleet: [
-        { id: 'enterprise', name: 'エンタープライズ', code: 'CV', shipType: '空母', size: 5, isCarrier: true },
-        { id: 'yorktown', name: 'ヨークタウン', code: 'CV', shipType: '空母', size: 4, isCarrier: true },
         { id: 'hornet', name: 'ホーネット', code: 'CV', shipType: '空母', size: 4, isCarrier: true },
         { id: 'astoria', name: 'アストリア', code: 'CA', shipType: '重巡', size: 3, isCarrier: false },
-        { id: 'hammann', name: 'ハムマン', code: 'DD', shipType: '駆逐艦', size: 2, isCarrier: false }
+        { id: 'hammann', name: 'ハムマン', code: 'DD', shipType: '駆逐艦', size: 2, isCarrier: false },
+        { id: 'phelps', name: 'フェルプス', code: 'DD', shipType: '駆逐艦', size: 2, isCarrier: false }
+      ],
+      phases: [
+        {
+          number: 1,
+          name: '前哨戦・先制空襲',
+          briefing: '敵前衛部隊との接触戦。一定条件（4ターン経過 or 敵1隻撃沈）で「戦略退却」が解禁され、残存空母を温存して次フェーズへ進めます。',
+          retreat: { allowed: true, minTurn: 4, minEnemySunk: 1 },
+          playerReinforcements: [],
+          enemyReinforcements: [],
+          emergencyReinforce: null
+        },
+        {
+          number: 2,
+          name: '主力決戦・運命の5分間',
+          briefing: '空母「飛龍」と軽巡「長良」が増援合流！敵も「エンタープライズ」「ヨークタウン」を投入してきました。残存2隻以下で緊急増援を要請可能です。',
+          retreat: { allowed: true, minTurn: 4, minEnemySunk: 2 },
+          playerReinforcements: [
+            { id: 'hiryu', name: '飛龍', code: 'CV', shipType: '空母', size: 4, isCarrier: true },
+            { id: 'nagara', name: '長良', code: 'CL', shipType: '軽巡', size: 3, isCarrier: false }
+          ],
+          enemyReinforcements: [
+            { id: 'enterprise', name: 'エンタープライズ', code: 'CV', shipType: '空母', size: 5, isCarrier: true },
+            { id: 'yorktown', name: 'ヨークタウン', code: 'CV', shipType: '空母', size: 4, isCarrier: true },
+            { id: 'pensacola', name: 'ペンサコーラ', code: 'CA', shipType: '重巡', size: 3, isCarrier: false }
+          ],
+          emergencyReinforce: {
+            triggerAliveMax: 2,
+            ship: { id: 'maikaze', name: '舞風', code: 'DD', shipType: '駆逐艦', size: 2, isCarrier: false }
+          }
+        },
+        {
+          number: 3,
+          name: '最終決戦・飛龍の反撃',
+          briefing: '最終フェーズ（退却不可）！戦艦「霧島」と駆逐艦「巻雲」が増援合流しました。残る敵艦隊をすべて撃沈してミッドウェイを制圧せよ！',
+          retreat: { allowed: false },
+          playerReinforcements: [
+            { id: 'kirishima', name: '霧島', code: 'BB', shipType: '戦艦', size: 4, isCarrier: false },
+            { id: 'makigumo', name: '巻雲', code: 'DD', shipType: '駆逐艦', size: 2, isCarrier: false }
+          ],
+          enemyReinforcements: [
+            { id: 'portland', name: 'ポートランド', code: 'CA', shipType: '重巡', size: 3, isCarrier: false },
+            { id: 'monaghan', name: 'モナハン', code: 'DD', shipType: '駆逐艦', size: 2, isCarrier: false }
+          ],
+          emergencyReinforce: {
+            triggerAliveMax: 2,
+            ship: { id: 'kazagumo', name: '風雲', code: 'DD', shipType: '駆逐艦', size: 2, isCarrier: false }
+          }
+        }
       ],
       weapons: [
         {
@@ -421,6 +467,13 @@
     },
     getShipTypeClass(ship) {
       return resolveShipTypeClass(ship);
+    },
+    isMultiPhase(sc) {
+      return Boolean(sc && Array.isArray(sc.phases) && sc.phases.length > 1);
+    },
+    getPhase(sc, idx) {
+      if (!sc || !Array.isArray(sc.phases) || sc.phases.length === 0) return null;
+      return sc.phases[Math.max(0, Math.min(sc.phases.length - 1, idx))] || null;
     }
   };
 

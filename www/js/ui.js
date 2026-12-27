@@ -83,6 +83,15 @@
     scenarioBarCode: document.getElementById('scenarioBarCode'),
     scenarioBarTitle: document.getElementById('scenarioBarTitle'),
     scenarioCarrierPill: document.getElementById('scenarioCarrierPill'),
+    scenarioPhasePill: document.getElementById('scenarioPhasePill'),
+    btnEmergencyReinforce: document.getElementById('btnEmergencyReinforce'),
+    btnRetreat: document.getElementById('btnRetreat'),
+    phaseModal: document.getElementById('phaseModal'),
+    phaseModalBadge: document.getElementById('phaseModalBadge'),
+    phaseModalTitle: document.getElementById('phaseModalTitle'),
+    phaseModalSub: document.getElementById('phaseModalSub'),
+    phaseSummaryBody: document.getElementById('phaseSummaryBody'),
+    btnNextPhase: document.getElementById('btnNextPhase'),
     btnSwitchScenario: document.getElementById('btnSwitchScenario'),
     btnExitScenario: document.getElementById('btnExitScenario'),
     scenarioModal: document.getElementById('scenarioModal'),
@@ -441,6 +450,7 @@
     horizontal = true;
     dom.scenarioModal.classList.add('hidden');
     dom.resultModal.classList.add('hidden');
+    if (dom.phaseModal) dom.phaseModal.classList.add('hidden');
     setMobileView('player');
     setLog(`【${sc.title}】艦隊を配置して出撃してください。`);
     showToast(`⚓ ${sc.code}「${sc.title}」開始！`, false);
@@ -455,6 +465,7 @@
     selectedShipId = game.playerShips[0].id;
     horizontal = true;
     dom.resultModal.classList.add('hidden');
+    if (dom.phaseModal) dom.phaseModal.classList.add('hidden');
     setMobileView('player');
     setLog('フリー対戦モードに戻りました。艦隊を配置してください。');
     showToast('フリー対戦モードに戻りました', false);
@@ -733,6 +744,11 @@
       return;
     }
 
+    if (game.phase === 'phase_end') {
+      handlePhaseEnd();
+      return;
+    }
+
     scheduleEnemyTurn();
   }
 
@@ -798,9 +814,59 @@
     }, 520);
   }
 
+  function handlePhaseEnd() {
+    const sum = game.lastPhaseSummary;
+    if (!sum) return;
+
+    if (sum.outcome === 'victory') {
+      audio.playVictory();
+      dom.phaseModalBadge.textContent = `PHASE ${sum.fromPhaseNumber} VICTORY`;
+      dom.phaseModalBadge.classList.add('victory');
+      dom.phaseModalTitle.textContent = 'フェーズ完全勝利！';
+      dom.phaseModalSub.textContent = '敵部隊を全滅！応急修理強化ボーナス（損傷さらに-1）を獲得しました。';
+    } else {
+      audio.playSonar();
+      dom.phaseModalBadge.textContent = `PHASE ${sum.fromPhaseNumber} RETREAT`;
+      dom.phaseModalBadge.classList.remove('victory');
+      dom.phaseModalTitle.textContent = '戦略退却完了（主力温存）';
+      dom.phaseModalSub.textContent = '残存艦は応急修理で損傷を半減し（最低1残存）、次フェーズへ移行します。';
+    }
+
+    const chip = (s, extraCls, note) =>
+      `<span class="phase-chip ${extraCls}">${s.isCarrier ? '✈' : ''}${s.shipType || ''}${s.shipType ? ' ' : ''}${s.name}${note ? `（${note}）` : ''}</span>`;
+
+    const sections = [];
+    if (sum.playerSurvivors.length > 0) {
+      const items = sum.playerSurvivors
+        .map(s => chip(s, s.carryDamage > 0 ? 'dmg' : '', s.carryDamage > 0 ? `損傷${s.carryDamage}/${s.size}` : '無傷'))
+        .join('');
+      sections.push(`<div class="phase-sum-box"><h4>🛡 次フェーズへ引き継ぐ自軍艦隊</h4><div class="phase-chip-list">${items}</div></div>`);
+    }
+    if (sum.playerSunk.length > 0) {
+      const items = sum.playerSunk.map(s => chip(s, 'sunk', '喪失')).join('');
+      sections.push(`<div class="phase-sum-box lost"><h4>✕ 喪失した自軍艦</h4><div class="phase-chip-list">${items}</div></div>`);
+    }
+    if (sum.playerReinforcements.length > 0) {
+      const items = sum.playerReinforcements.map(s => chip(s, 'new', `増援・${s.size}マス`)).join('');
+      sections.push(`<div class="phase-sum-box reinforce"><h4>🚢 合流する自軍増援部隊</h4><div class="phase-chip-list">${items}</div></div>`);
+    }
+    if (sum.enemySurvivors.length > 0 || sum.enemyReinforcements.length > 0) {
+      const eItems = [
+        ...sum.enemySurvivors.map(s => chip(s, s.carryDamage > 0 ? 'dmg' : '', s.carryDamage > 0 ? `残存・傷${s.carryDamage}` : '残存')),
+        ...sum.enemyReinforcements.map(s => chip(s, 'new', '敵増援'))
+      ].join('');
+      sections.push(`<div class="phase-sum-box lost"><h4>🎯 次フェーズの予想敵戦力</h4><div class="phase-chip-list">${eItems}</div></div>`);
+    }
+
+    dom.phaseSummaryBody.innerHTML = sections.join('');
+    dom.btnNextPhase.textContent = `➡ PHASE ${sum.nextPhaseNumber}「${sum.nextPhaseName || '次戦'}」へ出撃`;
+    dom.phaseModal.classList.remove('hidden');
+  }
+
   function handleGameOver() {
     const isWin = game.winner === 'player';
     const sc = game.activeScenario;
+    const totalTurns = game.totalTurns > 0 ? game.totalTurns : game.turnCount;
     const nextSc = (isWin && sc && window.NavalScenarios) ? window.NavalScenarios.getNext(sc.id) : null;
 
     if (isWin) {
@@ -810,7 +876,7 @@
       dom.resultTitle.textContent = sc ? `${sc.title} 勝利！` : '完全勝利！';
       dom.resultSub.textContent = '敵艦隊をすべて撃沈し、制海権を確保しました。';
       if (sc) {
-        markScenarioCleared(sc.id, game.turnCount);
+        markScenarioCleared(sc.id, totalTurns);
       }
     } else {
       audio.playDefeat();
@@ -828,7 +894,7 @@
       }
     }
 
-    dom.resTurns.textContent = String(game.turnCount);
+    dom.resTurns.textContent = String(totalTurns);
     dom.resAccuracy.textContent = `${game.getAccuracy()}%`;
     dom.resSurvived.textContent = `${game.getAliveCount(game.playerShips)}/${game.playerShips.length}`;
     dom.resultModal.classList.remove('hidden');
@@ -868,6 +934,8 @@
           if (cell.shipId) el.classList.add('ship');
           if (isSunkCell) {
             el.classList.add('sunk');
+          } else if (cell.preDamaged) {
+            el.classList.add('pre-damaged');
           } else if (cell.hit) {
             el.classList.add('hit');
           } else if (cell.miss) {
@@ -907,13 +975,16 @@
 
   function renderRoster(container, ships) {
     container.innerHTML = '';
+    const cols = Math.min(6, Math.max(4, ships.length));
+    container.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
     for (const ship of ships) {
       const typeLabel = getShipTypeLabel(ship);
       const typeClass = getShipTypeClass(ship);
       const item = document.createElement('div');
       item.className = `roster-item type-${typeClass}${ship.sunk ? ' sunk' : ''}${ship.isCarrier ? ' is-carrier' : ''}`;
       if (typeLabel) {
-        item.title = `${typeLabel}・${ship.name}（${ship.size}マス）`;
+        const dmgTxt = !ship.sunk && ship.hits > 0 ? ` / 損傷${ship.hits}` : '';
+        item.title = `${typeLabel}・${ship.name}（${ship.size}マス${dmgTxt}）`;
       }
 
       if (typeLabel) {
@@ -932,6 +1003,9 @@
       for (let i = 0; i < ship.size; i++) {
         const pip = document.createElement('span');
         pip.className = 'pip';
+        if (!ship.sunk && i < ship.hits) {
+          pip.classList.add('damaged');
+        }
         pips.appendChild(pip);
       }
 
@@ -956,10 +1030,18 @@
         ? `<span class="chip-type type-${typeClass}">${typeLabel}</span>`
         : '';
 
+      const dmgBadge = ship.carryDamage > 0
+        ? `<span class="chip-badge dmg">傷${ship.carryDamage}</span>`
+        : '';
+      const newBadge = ship.isReinforcement
+        ? `<span class="chip-badge new">増援</span>`
+        : '';
+
       btn.innerHTML = `
         <span class="chip-check">${ship.placed ? '✓' : '▸'}</span>
         ${typeHtml}
         <span class="chip-name">${ship.isCarrier ? '✈' : ''}${ship.name}</span>
+        ${dmgBadge}${newBadge}
         <small>(${ship.size})</small>
       `;
       btn.addEventListener('click', () => {
@@ -1060,6 +1142,38 @@
         : `✈ 空母 ${cStats.alive}/${cStats.total}`;
     } else {
       dom.scenarioCarrierPill.classList.add('hidden');
+    }
+
+    // 多段階フェーズ表示＆退却・緊急増援ボタン
+    if (dom.scenarioPhasePill) {
+      const isMulti = game.isMultiPhaseScenario();
+      dom.scenarioPhasePill.classList.toggle('hidden', !isMulti);
+      if (isMulti) {
+        const pDef = game.getCurrentPhaseDef();
+        dom.scenarioPhasePill.textContent = `PHASE ${game.phaseIndex + 1}/${game.getTotalPhases()}${pDef ? ` ${pDef.name}` : ''}`;
+      }
+    }
+
+    if (dom.btnRetreat) {
+      const rt = game.getRetreatStatus();
+      const showRetreat = rt.allowed && game.phase === 'battle';
+      dom.btnRetreat.classList.toggle('hidden', !showRetreat);
+      if (showRetreat) {
+        dom.btnRetreat.disabled = !rt.unlocked || airAnimBusy;
+        dom.btnRetreat.textContent = rt.unlocked
+          ? '🏳 戦略退却'
+          : `🏳 退却(${rt.minTurn}T/敵${rt.minEnemySunk}隻)`;
+      }
+    }
+
+    if (dom.btnEmergencyReinforce) {
+      const er = game.getEmergencyReinforceStatus();
+      const showEr = er.available && er.ready && game.phase === 'battle';
+      dom.btnEmergencyReinforce.classList.toggle('hidden', !showEr);
+      if (showEr) {
+        dom.btnEmergencyReinforce.disabled = airAnimBusy;
+        dom.btnEmergencyReinforce.textContent = `🚢 増援「${er.ship.name}」`;
+      }
     }
   }
 
@@ -1513,6 +1627,45 @@
     dom.btnScenarioLaunch.addEventListener('click', () => {
       if (viewingScenario) launchScenario(viewingScenario);
     });
+    if (dom.btnRetreat) {
+      dom.btnRetreat.addEventListener('click', () => {
+        if (airAnimBusy) return;
+        const res = game.retreatPhase();
+        if (!res.ok) return;
+        if (enemyTurnTimer) clearTimeout(enemyTurnTimer);
+        setLog('戦略退却を発令！残存艦を温存して次フェーズへ移行します。');
+        renderAll();
+        handlePhaseEnd();
+      });
+    }
+    if (dom.btnEmergencyReinforce) {
+      dom.btnEmergencyReinforce.addEventListener('click', () => {
+        if (airAnimBusy) return;
+        const res = game.callEmergencyReinforce();
+        if (!res.ok) {
+          showToast(res.reason === 'no_space' ? '増援を配置する空き海域がありません' : '現在は増援を呼べません', true);
+          return;
+        }
+        audio.playSonar();
+        setLog(`緊急増援到着！${formatShipLabel(res.ship)}（${res.ship.size}マス）が戦線に加わりました！`);
+        showToast(`🚢 増援 ${formatShipLabel(res.ship)} が合流！`, false);
+        renderAll();
+      });
+    }
+    if (dom.btnNextPhase) {
+      dom.btnNextPhase.addEventListener('click', () => {
+        const res = game.advanceToNextPhase();
+        if (!res.ok) return;
+        dom.phaseModal.classList.add('hidden');
+        selectedShipId = game.playerShips[0] ? game.playerShips[0].id : null;
+        horizontal = true;
+        setMobileView('player');
+        const pDef = res.phaseDef;
+        setLog(`【PHASE ${res.phaseIndex + 1}/${game.getTotalPhases()} ${pDef ? pDef.name : ''}】${pDef ? pDef.briefing : '艦隊を配置してください。'}`);
+        showToast(`⚓ PHASE ${res.phaseIndex + 1} 開始！艦隊を配置`, false);
+        renderAll();
+      });
+    }
     dom.btnNextScenario.addEventListener('click', () => {
       if (game.activeScenario && window.NavalScenarios) {
         const nextSc = window.NavalScenarios.getNext(game.activeScenario.id);

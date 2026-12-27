@@ -28,19 +28,24 @@
 
   function createFleet(template) {
     const src = Array.isArray(template) && template.length > 0 ? template : FLEET_TEMPLATE;
-    return src.map(tpl => ({
-      id: tpl.id,
-      name: tpl.name,
-      code: tpl.code,
-      shipType: tpl.shipType || (global.NavalScenarios ? global.NavalScenarios.getShipType(tpl) : ''),
-      size: tpl.size,
-      isCarrier: Boolean(tpl.isCarrier),
-      placed: false,
-      horizontal: true,
-      cells: [],
-      hits: 0,
-      sunk: false
-    }));
+    return src.map(tpl => {
+      const carryDamage = Math.max(0, Math.min((tpl.size || 2) - 1, tpl.carryDamage || 0));
+      return {
+        id: tpl.id,
+        name: tpl.name,
+        code: tpl.code,
+        shipType: tpl.shipType || (global.NavalScenarios ? global.NavalScenarios.getShipType(tpl) : ''),
+        size: tpl.size,
+        isCarrier: Boolean(tpl.isCarrier),
+        isReinforcement: Boolean(tpl.isReinforcement),
+        placed: false,
+        horizontal: true,
+        cells: [],
+        carryDamage,
+        hits: carryDamage,
+        sunk: false
+      };
+    });
   }
 
   function shuffleArray(list) {
@@ -120,12 +125,16 @@
     }
 
     reset() {
-      this.phase = 'deploy'; // 'deploy' | 'battle' | 'gameover'
+      this.phase = 'deploy'; // 'deploy' | 'battle' | 'phase_end' | 'gameover'
       this.turn = 'player'; // 'player' | 'enemy'
       this.winner = null;
       this.turnCount = 1;
+      this.totalTurns = 0;
       this.playerShots = 0;
       this.playerHits = 0;
+      this.phaseIndex = 0;
+      this.emergencyReinforceUsed = false;
+      this.lastPhaseSummary = null;
 
       this.playerBoard = createEmptyBoard();
       this.enemyBoard = createEmptyBoard();
@@ -142,6 +151,234 @@
       this.sonarMarks = []; // { r, c, count, source? }
       this.lastEnemyShot = null;
       this.lastEnemyShots = [];
+    }
+
+    isMultiPhaseScenario() {
+      return Boolean(
+        this.activeScenario &&
+        Array.isArray(this.activeScenario.phases) &&
+        this.activeScenario.phases.length > 1
+      );
+    }
+
+    getTotalPhases() {
+      return this.isMultiPhaseScenario() ? this.activeScenario.phases.length : 1;
+    }
+
+    getCurrentPhaseDef() {
+      if (!this.isMultiPhaseScenario()) return null;
+      return this.activeScenario.phases[this.phaseIndex] || null;
+    }
+
+    hasNextPhase() {
+      return this.isMultiPhaseScenario() && this.phaseIndex < this.activeScenario.phases.length - 1;
+    }
+
+    _computeCarryDamage(ship, victoryBonus = false) {
+      if (!ship || ship.sunk) return 0;
+      const rawHits = Math.max(0, ship.hits || 0);
+      if (rawHits === 0) return 0;
+      // 応急修理で半減、最低1は残る
+      let dmg = Math.min(ship.size - 1, Math.max(1, Math.floor(rawHits / 2)));
+      if (victoryBonus) {
+        dmg = Math.max(0, dmg - 1);
+      }
+      return dmg;
+    }
+
+    _buildPhaseEndSummary(outcome) {
+      const victoryBonus = outcome === 'victory';
+      const nextPhase = this.hasNextPhase() ? this.activeScenario.phases[this.phaseIndex + 1] : null;
+
+      const summarize = (ships, isPlayer) => {
+        const survivors = [];
+        const sunk = [];
+        for (const s of ships) {
+          if (s.sunk) {
+            sunk.push({ id: s.id, name: s.name, shipType: s.shipType, size: s.size, isCarrier: s.isCarrier });
+          } else {
+            const carryDamage = this._computeCarryDamage(s, isPlayer && victoryBonus);
+            survivors.push({
+              id: s.id,
+              name: s.name,
+              code: s.code,
+              shipType: s.shipType,
+              size: s.size,
+              isCarrier: s.isCarrier,
+              prevHits: s.hits,
+              carryDamage
+            });
+          }
+        }
+        return { survivors, sunk };
+      };
+
+      const pSum = summarize(this.playerShips, true);
+      const eSum = victoryBonus
+        ? { survivors: [], sunk: this.enemyShips.map(s => ({ id: s.id, name: s.name, shipType: s.shipType, size: s.size, isCarrier: s.isCarrier })) }
+        : summarize(this.enemyShips, false);
+
+      return {
+        outcome, // 'retreat' | 'victory'
+        fromPhaseIndex: this.phaseIndex,
+        fromPhaseNumber: this.phaseIndex + 1,
+        nextPhaseNumber: nextPhase ? nextPhase.number : null,
+        nextPhaseName: nextPhase ? nextPhase.name : null,
+        victoryBonus,
+        turnsSpent: this.turnCount,
+        playerSurvivors: pSum.survivors,
+        playerSunk: pSum.sunk,
+        enemySurvivors: eSum.survivors,
+        enemySunk: eSum.sunk,
+        playerReinforcements: nextPhase ? (nextPhase.playerReinforcements || []).map(x => ({ ...x, isReinforcement: true })) : [],
+        enemyReinforcements: nextPhase ? (nextPhase.enemyReinforcements || []).map(x => ({ ...x, isReinforcement: true })) : []
+      };
+    }
+
+    getRetreatStatus() {
+      const pDef = this.getCurrentPhaseDef();
+      if (!pDef || !pDef.retreat || !pDef.retreat.allowed || !this.hasNextPhase()) {
+        return { allowed: false, unlocked: false, reason: 'unavailable' };
+      }
+      if (this.phase !== 'battle' || this.turn !== 'player') {
+        return { allowed: true, unlocked: false, reason: 'not_turn' };
+      }
+      const enemySunk = this.enemyShips.filter(s => s.sunk).length;
+      const minTurn = pDef.retreat.minTurn || 4;
+      const minEnemySunk = pDef.retreat.minEnemySunk || 1;
+      const unlocked = this.turnCount >= minTurn || enemySunk >= minEnemySunk;
+      return {
+        allowed: true,
+        unlocked,
+        minTurn,
+        minEnemySunk,
+        currentTurn: this.turnCount,
+        enemySunk
+      };
+    }
+
+    canRetreat() {
+      return this.getRetreatStatus().unlocked;
+    }
+
+    retreatPhase() {
+      if (!this.canRetreat()) return { ok: false };
+      this.totalTurns += this.turnCount;
+      this.lastPhaseSummary = this._buildPhaseEndSummary('retreat');
+      this.phase = 'phase_end';
+      this.selectedWeapon = 'normal';
+      return { ok: true, summary: this.lastPhaseSummary };
+    }
+
+    advanceToNextPhase() {
+      if (this.phase !== 'phase_end' || !this.lastPhaseSummary || !this.hasNextPhase()) {
+        return { ok: false };
+      }
+      const summary = this.lastPhaseSummary;
+      this.phaseIndex += 1;
+      this.phase = 'deploy';
+      this.turn = 'player';
+      this.turnCount = 1;
+      this.emergencyReinforceUsed = false;
+      this.selectedWeapon = 'normal';
+      this.sonarMarks = [];
+      this.lastEnemyShot = null;
+      this.lastEnemyShots = [];
+
+      this.playerBoard = createEmptyBoard();
+      this.enemyBoard = createEmptyBoard();
+
+      const nextPlayerTpl = [
+        ...summary.playerSurvivors.map(s => ({
+          id: s.id,
+          name: s.name,
+          code: s.code,
+          shipType: s.shipType,
+          size: s.size,
+          isCarrier: s.isCarrier,
+          carryDamage: s.carryDamage,
+          isReinforcement: false
+        })),
+        ...summary.playerReinforcements.map(s => ({ ...s, carryDamage: 0, isReinforcement: true }))
+      ];
+
+      const nextEnemyTpl = [
+        ...summary.enemySurvivors.map(s => ({
+          id: s.id,
+          name: s.name,
+          code: s.code,
+          shipType: s.shipType,
+          size: s.size,
+          isCarrier: s.isCarrier,
+          carryDamage: s.carryDamage,
+          isReinforcement: false
+        })),
+        ...summary.enemyReinforcements.map(s => ({ ...s, carryDamage: 0, isReinforcement: true }))
+      ];
+
+      this.playerShips = createFleet(nextPlayerTpl);
+      this.enemyShips = createFleet(nextEnemyTpl);
+      this._initWeapons();
+      this.lastPhaseSummary = null;
+      return { ok: true, phaseIndex: this.phaseIndex, phaseDef: this.getCurrentPhaseDef() };
+    }
+
+    getEmergencyReinforceStatus() {
+      const pDef = this.getCurrentPhaseDef();
+      const cfg = pDef && pDef.emergencyReinforce;
+      if (!cfg || !cfg.ship || this.emergencyReinforceUsed) {
+        return { available: false, ready: false, ship: null };
+      }
+      if (this.phase !== 'battle' || this.turn !== 'player') {
+        return { available: true, ready: false, ship: cfg.ship, triggerAliveMax: cfg.triggerAliveMax };
+      }
+      const alive = this.getAliveCount(this.playerShips);
+      return {
+        available: true,
+        ready: alive <= (cfg.triggerAliveMax || 2),
+        ship: cfg.ship,
+        triggerAliveMax: cfg.triggerAliveMax || 2,
+        alive
+      };
+    }
+
+    canCallEmergencyReinforce() {
+      return this.getEmergencyReinforceStatus().ready;
+    }
+
+    callEmergencyReinforce() {
+      const st = this.getEmergencyReinforceStatus();
+      if (!st.ready || !st.ship) return { ok: false };
+
+      const tpl = st.ship;
+      // 既にある空きマスへランダム配置
+      let placedCells = null;
+      let horiz = true;
+      for (let attempt = 0; attempt < 500; attempt++) {
+        const h = Math.random() < 0.5;
+        const r = Math.floor(Math.random() * this.size);
+        const c = Math.floor(Math.random() * this.size);
+        if (this.canPlaceShip(this.playerBoard, tpl.size, r, c, h)) {
+          placedCells = this.getShipCells(tpl.size, r, c, h);
+          horiz = h;
+          break;
+        }
+      }
+
+      if (!placedCells) {
+        return { ok: false, reason: 'no_space' };
+      }
+
+      const newShip = createFleet([{ ...tpl, carryDamage: 0, isReinforcement: true }])[0];
+      newShip.cells = placedCells;
+      newShip.horizontal = horiz;
+      newShip.placed = true;
+      for (const pos of placedCells) {
+        this.playerBoard[pos.r][pos.c].shipId = newShip.id;
+      }
+      this.playerShips.push(newShip);
+      this.emergencyReinforceUsed = true;
+      return { ok: true, ship: newShip };
     }
 
     setScenario(scenario) {
@@ -316,6 +553,26 @@
     startBattle() {
       if (!this.allPlayerShipsPlaced()) return false;
       this._autoPlaceFleet(this.enemyBoard, this.enemyShips);
+
+      // 自軍の引き継ぎ損傷を盤面に反映（AI透視防止のため preDamaged フラグを付与）
+      for (const ship of this.playerShips) {
+        const dmg = Math.max(0, Math.min(ship.size - 1, ship.carryDamage || 0));
+        ship.hits = dmg;
+        for (let i = 0; i < dmg; i++) {
+          const pos = ship.cells[i];
+          if (pos) {
+            this.playerBoard[pos.r][pos.c].hit = true;
+            this.playerBoard[pos.r][pos.c].preDamaged = true;
+          }
+        }
+      }
+
+      // 敵軍の引き継ぎ損傷は位置バレ防止のため盤面には出さず耐久のみ減らす
+      for (const ship of this.enemyShips) {
+        const dmg = Math.max(0, Math.min(ship.size - 1, ship.carryDamage || 0));
+        ship.hits = dmg;
+      }
+
       this.phase = 'battle';
       this.turn = 'player';
       this.turnCount = 1;
@@ -494,8 +751,14 @@
       this.selectedWeapon = 'normal';
 
       if (this._checkAllSunk(this.enemyShips)) {
-        this.phase = 'gameover';
-        this.winner = 'player';
+        this.totalTurns += this.turnCount;
+        if (this.hasNextPhase()) {
+          this.lastPhaseSummary = this._buildPhaseEndSummary('victory');
+          this.phase = 'phase_end';
+        } else {
+          this.phase = 'gameover';
+          this.winner = 'player';
+        }
       } else {
         this.turn = 'enemy';
       }
@@ -589,6 +852,7 @@
       const justLostAllCarriers = carrierBefore.total > 0 && carrierBefore.alive > 0 && carrierAfter.alive === 0;
 
       if (this._checkAllSunk(this.playerShips)) {
+        this.totalTurns += this.turnCount;
         this.phase = 'gameover';
         this.winner = 'enemy';
       } else {

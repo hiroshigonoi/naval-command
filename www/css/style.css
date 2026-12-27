@@ -2271,3 +2271,197 @@ body.theme-aegis {
     padding: 3px 2px 4px;
   }
 }
+
+/* ==========================================================================
+   多段階フェーズ（戦略退却・緊急増援・損傷引き継ぎ）UI
+   ========================================================================== */
+.phase-pill {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: rgba(0, 240, 160, 0.16);
+  border: 1px solid rgba(0, 240, 160, 0.55);
+  color: var(--sonar-green);
+  white-space: nowrap;
+}
+
+.cmd-btn.retreat-btn {
+  border-color: rgba(255, 184, 0, 0.65);
+  color: #ffe299;
+}
+
+.cmd-btn.retreat-btn:hover:not(:disabled) {
+  background: rgba(255, 184, 0, 0.2);
+  border-color: var(--amber);
+}
+
+.cmd-btn.reinforce-btn {
+  border-color: rgba(0, 212, 255, 0.75);
+  background: rgba(0, 212, 255, 0.16);
+  color: #b8f2ff;
+  animation: pulseDot 1.8s infinite ease-in-out;
+}
+
+.cmd-btn.reinforce-btn:disabled {
+  animation: none;
+}
+
+/* 前フェーズからの引き継ぎ損傷マス（自軍海域） */
+.cell.ship.pre-damaged {
+  background: linear-gradient(135deg, #6b3d10 0%, #3d2108 100%);
+  border-color: var(--amber);
+  box-shadow: inset 0 0 8px rgba(255, 184, 0, 0.45);
+}
+
+.cell.ship.pre-damaged::before {
+  display: none;
+}
+
+.cell.ship.pre-damaged::after {
+  content: "▲";
+  font-family: var(--font-mono);
+  font-size: clamp(0.7rem, 1.8vw, 0.95rem);
+  font-weight: 900;
+  color: #ffd966;
+  text-shadow: 0 0 6px rgba(255, 184, 0, 0.7);
+}
+
+/* 艦隊リストの被弾ピップ */
+.pip.damaged {
+  background: var(--amber);
+  box-shadow: 0 0 4px rgba(255, 184, 0, 0.6);
+}
+
+/* 配置チップの損傷・増援ミニバッジ */
+.chip-badge {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 800;
+  padding: 0 4px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+.chip-badge.dmg {
+  background: rgba(255, 184, 0, 0.24);
+  color: #ffd966;
+  border: 1px solid rgba(255, 184, 0, 0.5);
+}
+
+.chip-badge.new {
+  background: rgba(0, 212, 255, 0.2);
+  color: #a9ebff;
+  border: 1px solid rgba(0, 212, 255, 0.45);
+}
+
+/* フェーズ移行サマリーモーダル */
+.phase-card {
+  max-width: 540px;
+  text-align: center;
+  padding: 20px 18px 16px;
+}
+
+.phase-badge {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  padding: 3px 11px;
+  border-radius: 99px;
+  background: rgba(255, 184, 0, 0.18);
+  border: 1px solid var(--amber);
+  color: #ffe299;
+  margin-bottom: 8px;
+}
+
+.phase-badge.victory {
+  background: rgba(0, 240, 160, 0.16);
+  border-color: var(--sonar-green);
+  color: var(--sonar-green);
+}
+
+.phase-title {
+  margin: 0 0 4px;
+  font-size: 1.35rem;
+  color: #fff;
+}
+
+.phase-sub {
+  margin: 0 0 12px;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.phase-summary-body {
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 50dvh;
+  overflow-y: auto;
+  margin-bottom: 12px;
+}
+
+.phase-sum-box {
+  background: rgba(4, 16, 26, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 9px 11px;
+}
+
+.phase-sum-box h4 {
+  margin: 0 0 6px;
+  font-size: 0.8rem;
+  color: var(--sonar-green);
+}
+
+.phase-sum-box.reinforce h4 {
+  color: var(--cyan);
+}
+
+.phase-sum-box.lost h4 {
+  color: #ff8a96;
+}
+
+.phase-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.phase-chip {
+  font-size: 0.76rem;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: var(--text-main);
+}
+
+.phase-chip.dmg {
+  border-color: rgba(255, 184, 0, 0.55);
+  color: #ffe299;
+}
+
+.phase-chip.new {
+  border-color: rgba(0, 212, 255, 0.55);
+  color: #b8f2ff;
+}
+
+.phase-chip.sunk {
+  border-color: rgba(255, 59, 78, 0.45);
+  color: #ff9ba5;
+  text-decoration: line-through;
+}
+
+@media (max-width: 860px) {
+  .scenario-bar-actions {
+    flex-wrap: wrap;
+  }
+  .fleet-roster {
+    gap: 3px;
+  }
+}

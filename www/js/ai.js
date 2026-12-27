@@ -50,7 +50,7 @@
       for (let r = 0; r < this.size; r++) {
         for (let c = 0; c < this.size; c++) {
           const cell = board[r][c];
-          if (cell.hit && cell.shipId && !sunkIds.has(cell.shipId)) {
+          if (cell.hit && !cell.preDamaged && cell.shipId && !sunkIds.has(cell.shipId)) {
             activeHits.push({ r, c });
           }
         }
