@@ -52,6 +52,7 @@
     CV: '空母',
     CVN: '空母',
     BB: '戦艦',
+    BC: '巡洋戦艦',
     CA: '重巡',
     CL: '軽巡',
     CG: '巡洋艦',
@@ -67,6 +68,7 @@
     CV: 'carrier',
     CVN: 'carrier',
     BB: 'battleship',
+    BC: 'battleship',
     CA: 'cruiser',
     CL: 'cruiser',
     CG: 'cruiser',
@@ -102,25 +104,70 @@
       code: 'STAGE 01',
       era: '1905年',
       title: '日本海大海戦',
-      subtitle: '艦砲決戦・丁字戦法',
+      subtitle: '3フェーズ艦砲決戦・丁字戦法',
       themeClass: 'theme-tsushima',
       difficulty: 'easy',
-      summary: '戦艦中心の重厚な艦砲戦。空母もソナーも存在しない時代、丁字一斉斉射で敵主力艦隊を圧倒せよ。',
-      briefing: '1905年5月、対馬海峡。連合艦隊旗艦「三笠」を先頭に、敵バルチック艦隊との決戦に臨みます。航空兵力・レーダーは一切なし。純粋な艦砲の読み合いと、1度限りの「丁字一斉斉射（横5マス同時砲撃）」が勝敗を分けます。',
-      tags: ['艦砲戦', '空母なし', '横5マス斉射'],
+      summary: '戦艦中心の全3フェーズ艦砲戦！損傷を引き継ぎつつ増援艦隊を合流させ、バルチック艦隊を掃討せよ。',
+      briefing: '1905年5月、対馬海峡（全3フェーズ）。連合艦隊旗艦「三笠」を先頭に、敵バルチック艦隊との決戦に臨みます。航空兵力・レーダーは一切なし。被弾した艦は次フェーズへ応急修理で損傷半減（最低1残存）して引き継がれ、「戦略退却」で主力戦艦を温存する判断も重要です。',
+      tags: ['全3フェーズ', '艦砲戦・横5マス斉射', '戦略退却＆損傷引継'],
       playerFleet: [
         { id: 'mikasa', name: '三笠', code: 'BB', shipType: '戦艦', size: 4, isCarrier: false },
         { id: 'shikishima', name: '敷島', code: 'BB', shipType: '戦艦', size: 4, isCarrier: false },
         { id: 'izumo', name: '出雲', code: 'CA', shipType: '装甲巡洋艦', size: 3, isCarrier: false },
-        { id: 'kasagi', name: '笠置', code: 'CL', shipType: '防護巡洋艦', size: 3, isCarrier: false },
         { id: 'ikazuchi', name: '雷', code: 'DD', shipType: '駆逐艦', size: 2, isCarrier: false }
       ],
       enemyFleet: [
         { id: 'suvorov', name: 'スワロフ', code: 'BB', shipType: '戦艦', size: 4, isCarrier: false },
-        { id: 'borodino', name: 'ボロジノ', code: 'BB', shipType: '戦艦', size: 4, isCarrier: false },
-        { id: 'nakhimov', name: 'ナヒーモフ', code: 'CA', shipType: '装甲巡洋艦', size: 3, isCarrier: false },
+        { id: 'oslyabya', name: 'オスリャービャ', code: 'BB', shipType: '戦艦', size: 4, isCarrier: false },
         { id: 'aurora', name: 'アヴローラ', code: 'CL', shipType: '巡洋艦', size: 3, isCarrier: false },
         { id: 'bedovy', name: 'ベドヴイ', code: 'DD', shipType: '駆逐艦', size: 2, isCarrier: false }
+      ],
+      phases: [
+        {
+          number: 1,
+          name: '対馬海峡・昼戦開始',
+          briefing: '敵前衛部隊との初戦。丁字一斉斉射の使い所を見極め、4ターン経過または敵1隻撃沈で戦略退却も選択できます。',
+          retreat: { allowed: true, minTurn: 4, minEnemySunk: 1 },
+          playerReinforcements: [],
+          enemyReinforcements: [],
+          emergencyReinforce: null
+        },
+        {
+          number: 2,
+          name: '主力艦隊砲撃戦',
+          briefing: '戦艦「富士」と防護巡洋艦「笠置」が増援合流！敵も主力「ボロジノ」「ナヒーモフ」を投入しました。残存2隻以下で緊急増援を要請可能です。',
+          retreat: { allowed: true, minTurn: 4, minEnemySunk: 2 },
+          playerReinforcements: [
+            { id: 'fuji', name: '富士', code: 'BB', shipType: '戦艦', size: 4, isCarrier: false },
+            { id: 'kasagi', name: '笠置', code: 'CL', shipType: '防護巡洋艦', size: 3, isCarrier: false }
+          ],
+          enemyReinforcements: [
+            { id: 'borodino', name: 'ボロジノ', code: 'BB', shipType: '戦艦', size: 4, isCarrier: false },
+            { id: 'nakhimov', name: 'ナヒーモフ', code: 'CA', shipType: '装甲巡洋艦', size: 3, isCarrier: false }
+          ],
+          emergencyReinforce: {
+            triggerAliveMax: 2,
+            ship: { id: 'shinonome', name: '東雲', code: 'DD', shipType: '駆逐艦', size: 2, isCarrier: false }
+          }
+        },
+        {
+          number: 3,
+          name: '日本海掃討戦・最終決戦',
+          briefing: '最終フェーズ（退却不可）！装甲巡洋艦「浅間」と駆逐艦「電」が駆けつけました。バルチック艦隊を完全掃討せよ！',
+          retreat: { allowed: false },
+          playerReinforcements: [
+            { id: 'asama', name: '浅間', code: 'CA', shipType: '装甲巡洋艦', size: 3, isCarrier: false },
+            { id: 'inazuma', name: '電', code: 'DD', shipType: '駆逐艦', size: 2, isCarrier: false }
+          ],
+          enemyReinforcements: [
+            { id: 'nikolai', name: 'ニコライ1世', code: 'BB', shipType: '戦艦', size: 4, isCarrier: false },
+            { id: 'buiny', name: 'ブイヌイ', code: 'DD', shipType: '駆逐艦', size: 2, isCarrier: false }
+          ],
+          emergencyReinforce: {
+            triggerAliveMax: 2,
+            ship: { id: 'oboro', name: '朧', code: 'DD', shipType: '駆逐艦', size: 2, isCarrier: false }
+          }
+        }
       ],
       weapons: [
         {
@@ -158,25 +205,70 @@
       code: 'STAGE 02',
       era: '1941年',
       title: 'ビスマルク追撃戦',
-      subtitle: '大西洋戦艦決戦・初期レーダー',
+      subtitle: '3フェーズ大西洋決戦・初期レーダー',
       themeClass: 'theme-atlantic',
       difficulty: 'normal',
-      summary: '霧の北大西洋で超大型戦艦を追撃！初期レーダー探査と魚雷斉射（横3マス）を駆使して撃沈せよ。',
-      briefing: '1941年5月、北大西洋。欧州最大の超大型戦艦「ビスマルク」が霧の中へ逃走中。初期型レーダー探査（3×3反応数）で海域を割り出し、魚雷斉射（横3マス直線攻撃）で仕留めろ。空母艦載機は次の海戦から解禁されます。',
-      tags: ['超大型戦艦', '初期レーダー', '魚雷斉射'],
+      summary: 'デンマーク海峡から包囲殲滅戦まで全3フェーズ！フッドを温存するか、増援キングG5世＆ロドニーと決戦せよ。',
+      briefing: '1941年5月、北大西洋（全3フェーズ）。第1戦は巡洋戦艦「フッド」と「プリンス・オブ・ウェールズ」で超大型戦艦「ビスマルク」と対峙！傷を負っても戦略退却で温存すれば、第2・第3戦の「キングG5世」「ロドニー」合流戦で優位に戦えます。',
+      tags: ['全3フェーズ', '初期レーダー＆魚雷', '戦略退却＆損傷引継'],
       playerFleet: [
-        { id: 'kgv', name: 'キングG5世', code: 'BB', shipType: '戦艦', size: 5, isCarrier: false },
+        { id: 'hood', name: 'フッド', code: 'BC', shipType: '巡洋戦艦', size: 5, isCarrier: false },
         { id: 'pow', name: 'ウェールズ', code: 'BB', shipType: '戦艦', size: 4, isCarrier: false },
         { id: 'norfolk', name: 'ノーフォーク', code: 'CA', shipType: '重巡', size: 3, isCarrier: false },
-        { id: 'dorsetshire', name: 'ドーセット', code: 'CA', shipType: '重巡', size: 3, isCarrier: false },
         { id: 'cossack', name: 'コサック', code: 'DD', shipType: '駆逐艦', size: 2, isCarrier: false }
       ],
       enemyFleet: [
         { id: 'bismarck', name: 'ビスマルク', code: 'BB', shipType: '超大型戦艦', size: 5, isCarrier: false },
         { id: 'eugen', name: 'P・オイゲン', code: 'CA', shipType: '重巡', size: 4, isCarrier: false },
-        { id: 'nurnberg', name: 'ニュルンベルク', code: 'CL', shipType: '軽巡', size: 3, isCarrier: false },
         { id: 'z23', name: 'Z23', code: 'DD', shipType: '駆逐艦', size: 3, isCarrier: false },
         { id: 'z24', name: 'Z24', code: 'DD', shipType: '駆逐艦', size: 2, isCarrier: false }
+      ],
+      phases: [
+        {
+          number: 1,
+          name: 'デンマーク海峡海戦',
+          briefing: '「フッド」を失うな！ビスマルクとP・オイゲンの猛攻をしのぎつつ、4ターン経過または敵1隻撃沈で戦略退却が可能です。',
+          retreat: { allowed: true, minTurn: 4, minEnemySunk: 1 },
+          playerReinforcements: [],
+          enemyReinforcements: [],
+          emergencyReinforce: null
+        },
+        {
+          number: 2,
+          name: '北大西洋レーダー追跡戦',
+          briefing: '戦艦「キングG5世」と重巡「ドーセット」が合流！初期レーダーで霧の中の敵を探知せよ。残存2隻以下で緊急増援「ピオルン」を呼べます。',
+          retreat: { allowed: true, minTurn: 4, minEnemySunk: 2 },
+          playerReinforcements: [
+            { id: 'kgv', name: 'キングG5世', code: 'BB', shipType: '戦艦', size: 5, isCarrier: false },
+            { id: 'dorsetshire', name: 'ドーセット', code: 'CA', shipType: '重巡', size: 3, isCarrier: false }
+          ],
+          enemyReinforcements: [
+            { id: 'nurnberg', name: 'ニュルンベルク', code: 'CL', shipType: '軽巡', size: 3, isCarrier: false },
+            { id: 'z25', name: 'Z25', code: 'DD', shipType: '駆逐艦', size: 2, isCarrier: false }
+          ],
+          emergencyReinforce: {
+            triggerAliveMax: 2,
+            ship: { id: 'piorun', name: 'ピオルン', code: 'DD', shipType: '駆逐艦', size: 2, isCarrier: false }
+          }
+        },
+        {
+          number: 3,
+          name: 'ビスマルク包囲殲滅戦',
+          briefing: '最終フェーズ（退却不可）！戦艦「ロドニー」と駆逐艦「ズールー」が参戦。超大型戦艦ビスマルクを確実に仕留めよ！',
+          retreat: { allowed: false },
+          playerReinforcements: [
+            { id: 'rodney', name: 'ロドニー', code: 'BB', shipType: '戦艦', size: 4, isCarrier: false },
+            { id: 'zulu', name: 'ズールー', code: 'DD', shipType: '駆逐艦', size: 2, isCarrier: false }
+          ],
+          enemyReinforcements: [
+            { id: 'hipper', name: 'ヒッパー', code: 'CA', shipType: '重巡', size: 4, isCarrier: false },
+            { id: 'z26', name: 'Z26', code: 'DD', shipType: '駆逐艦', size: 2, isCarrier: false }
+          ],
+          emergencyReinforce: {
+            triggerAliveMax: 2,
+            ship: { id: 'maori', name: 'マオリ', code: 'DD', shipType: '駆逐艦', size: 2, isCarrier: false }
+          }
+        }
       ],
       weapons: [
         {
@@ -354,25 +446,70 @@
       code: 'STAGE 04',
       era: '2020年代',
       title: '現代イージス艦隊戦',
-      subtitle: '総合現代戦・ミサイル＆ステルス機',
+      subtitle: '3フェーズ総合現代戦・ミサイル＆ステルス機',
       themeClass: 'theme-aegis',
       difficulty: 'hard',
-      summary: '衛星ソナー・対艦ミサイル・ステルス艦載機が飛び交う最終決戦。精鋭AI相手に制海権を奪え！',
-      briefing: '2020年代、外洋海域。現代バランス艦隊同士の総力戦です。「衛星ソナー（2回）」「対艦ミサイル十字5マス（1回）」に加え、空母生存中は「ステルス艦載機（3×3内2〜3発・CT4）」を何度でも出撃可能。敵空母もステルス機編隊で反撃してきます！',
-      tags: ['精鋭AI', 'ミサイル十字5マス', 'ステルス艦載機'],
+      summary: '衛星ソナー・対艦ミサイル・ステルス機が飛び交う全3フェーズ総力戦！精鋭AI相手に制海権を奪え！',
+      briefing: '2020年代、外洋海域（全3フェーズ）。衛星ソナー・対艦ミサイル十字5マス・ステルス艦載機を駆使する最終決戦です。第2フェーズでは「かが改」「もがみ」、第3フェーズでは「はぐろ」「じんげい」が増援合流！空母温存と緊急増援の判断が勝敗を分けます。',
+      tags: ['全3フェーズ', '精鋭AI', 'ミサイル＆ステルス機'],
       playerFleet: [
         { id: 'izumo_cv', name: 'いずも改', code: 'CV', shipType: '空母', size: 5, isCarrier: true },
         { id: 'maya', name: 'まや', code: 'DDG', shipType: 'イージス艦', size: 4, isCarrier: false },
         { id: 'taigei', name: 'たいげい', code: 'SS', shipType: '潜水艦', size: 3, isCarrier: false },
-        { id: 'mogami', name: 'もがみ', code: 'FFM', shipType: '護衛艦', size: 3, isCarrier: false },
         { id: 'asahi', name: 'あさひ', code: 'DD', shipType: '駆逐艦', size: 2, isCarrier: false }
       ],
       enemyFleet: [
-        { id: 'mod_cv', name: '最新鋭空母', code: 'CVN', shipType: '空母', size: 5, isCarrier: true },
-        { id: 'mod_ddg', name: 'イージス艦', code: 'DDG', shipType: 'イージス艦', size: 4, isCarrier: false },
+        { id: 'mod_ddg', name: 'イージス駆逐艦', code: 'DDG', shipType: 'イージス艦', size: 4, isCarrier: false },
         { id: 'mod_ssn', name: '攻撃型原潜', code: 'SSN', shipType: '潜水艦', size: 3, isCarrier: false },
         { id: 'mod_cg', name: 'ステルス巡洋艦', code: 'CG', shipType: '巡洋艦', size: 3, isCarrier: false },
         { id: 'mod_ff', name: 'フリゲート', code: 'FFG', shipType: 'フリゲート', size: 2, isCarrier: false }
+      ],
+      phases: [
+        {
+          number: 1,
+          name: '外洋先制監視・前衛接触戦',
+          briefing: '敵前衛部隊との接触戦。衛星ソナーと対艦ミサイルを有効活用し、4ターン経過または敵1隻撃沈で戦略退却が可能です。',
+          retreat: { allowed: true, minTurn: 4, minEnemySunk: 1 },
+          playerReinforcements: [],
+          enemyReinforcements: [],
+          emergencyReinforce: null
+        },
+        {
+          number: 2,
+          name: '機動艦隊総力戦・空母対決',
+          briefing: '空母「かが改」とステルス護衛艦「もがみ」が増援合流！敵も最新鋭空母を投入してきました。残存2隻以下で緊急増援「くまの」を呼べます。',
+          retreat: { allowed: true, minTurn: 4, minEnemySunk: 2 },
+          playerReinforcements: [
+            { id: 'kaga_cv', name: 'かが改', code: 'CV', shipType: '空母', size: 5, isCarrier: true },
+            { id: 'mogami', name: 'もがみ', code: 'FFM', shipType: '護衛艦', size: 3, isCarrier: false }
+          ],
+          enemyReinforcements: [
+            { id: 'mod_cv', name: '最新鋭空母', code: 'CVN', shipType: '空母', size: 5, isCarrier: true },
+            { id: 'mod_cg2', name: 'イージス巡洋艦', code: 'CG', shipType: '巡洋艦', size: 4, isCarrier: false }
+          ],
+          emergencyReinforce: {
+            triggerAliveMax: 2,
+            ship: { id: 'kumano', name: 'くまの', code: 'FFM', shipType: '護衛艦', size: 2, isCarrier: false }
+          }
+        },
+        {
+          number: 3,
+          name: '制海権最終決戦',
+          briefing: '最終フェーズ（退却不可）！イージス艦「はぐろ」と最新鋭潜水艦「じんげい」が駆けつけました。現代海の覇者となれ！',
+          retreat: { allowed: false },
+          playerReinforcements: [
+            { id: 'haguro', name: 'はぐろ', code: 'DDG', shipType: 'イージス艦', size: 4, isCarrier: false },
+            { id: 'jingei', name: 'じんげい', code: 'SS', shipType: '潜水艦', size: 3, isCarrier: false }
+          ],
+          enemyReinforcements: [
+            { id: 'mod_ddg2', name: 'ステルス駆逐艦', code: 'DDG', shipType: 'イージス艦', size: 3, isCarrier: false },
+            { id: 'mod_ff2', name: 'ミサイルフリゲート', code: 'FFG', shipType: 'フリゲート', size: 2, isCarrier: false }
+          ],
+          emergencyReinforce: {
+            triggerAliveMax: 2,
+            ship: { id: 'shiranui', name: 'しらぬい', code: 'DD', shipType: '駆逐艦', size: 2, isCarrier: false }
+          }
+        }
       ],
       weapons: [
         {

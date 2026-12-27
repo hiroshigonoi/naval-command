@@ -519,10 +519,12 @@
         this._removeShipFromBoard(board, ship);
       }
 
-      for (const ship of ships) {
+      // 艦数が多い場合（最大8隻）でも確実に配置できるようサイズ降順で配置
+      const ordered = ships.slice().sort((a, b) => b.size - a.size);
+      for (const ship of ordered) {
         let placed = false;
         let attempts = 0;
-        while (!placed && attempts < 500) {
+        while (!placed && attempts < 1000) {
           attempts++;
           const horizontal = Math.random() < 0.5;
           const r = Math.floor(Math.random() * this.size);
