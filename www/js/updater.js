@@ -7,7 +7,7 @@
 (function (global) {
   'use strict';
 
-  const APP_VERSION = '1.2.1';
+  const APP_VERSION = '1.2.2';
   const DEFAULT_REPO = 'hiroshigonoi/naval-command';
   const REPO_STORAGE_KEY = 'naval_command_update_repo_v1';
 
@@ -42,12 +42,39 @@
     return '';
   }
 
+  function formatReleaseSummary(notes) {
+    const lines = String(notes || '')
+      .split(/\r?\n/)
+      .map(l => l.trim())
+      .filter(l => l && !/^\*\*Full Changelog\*\*/i.test(l) && !/^https?:\/\//i.test(l))
+      .map(l => l.replace(/^#+\s*/, '').replace(/[*_`]/g, '').replace(/https?:\/\/\S+/g, '').trim())
+      .filter(Boolean);
+    if (lines.length === 0) return '';
+    return lines[0].slice(0, 48);
+  }
+
   class NavalUpdater {
     constructor() {
       this.currentVersion = APP_VERSION;
       this.repo = this._loadRepo();
       this.dismissedVersion = null;
       this.latestInfo = null;
+    }
+
+    isAndroidApp() {
+      try {
+        return Boolean(
+          global.Capacitor &&
+          typeof global.Capacitor.isNativePlatform === 'function' &&
+          global.Capacitor.isNativePlatform()
+        );
+      } catch (_) {
+        return false;
+      }
+    }
+
+    formatSummary(notes) {
+      return formatReleaseSummary(notes);
     }
 
     _loadRepo() {

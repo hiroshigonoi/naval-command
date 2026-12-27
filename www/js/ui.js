@@ -110,6 +110,7 @@
     inputUpdateRepo: document.getElementById('inputUpdateRepo'),
     btnCheckUpdate: document.getElementById('btnCheckUpdate'),
     updateCheckStatus: document.getElementById('updateCheckStatus'),
+    updateSettingBlock: document.querySelector('.update-setting-block'),
     btnOnline: document.getElementById('btnOnline'),
     onlineBar: document.getElementById('onlineBar'),
     onlineRoomCode: document.getElementById('onlineRoomCode'),
@@ -868,7 +869,8 @@
   function showUpdateBanner(info) {
     if (!info) return;
     if (updater.dismissedVersion === info.version) return;
-    const summary = info.notes ? ` — ${info.notes.split(/\r?\n/)[0].slice(0, 48)}` : '';
+    const cleaned = updater.formatSummary(info.notes);
+    const summary = cleaned ? ` — ${cleaned}` : '';
     dom.updateBannerText.textContent = `新バージョン v${info.version} が公開されています${summary}`;
     dom.btnUpdateDownload.href = info.downloadUrl;
     dom.btnUpdateDownload.textContent = info.hasDirectApk ? '⬇ APKダウンロード' : '🔗 リリースを開く';
@@ -1188,14 +1190,19 @@
   game.reset();
   dom.headerVersion.textContent = `v${updater.currentVersion}`;
   dom.settingsVersion.textContent = `現在 v${updater.currentVersion}`;
+  if (dom.updateSettingBlock && !updater.isAndroidApp()) {
+    dom.updateSettingBlock.classList.add('hidden');
+  }
   buildGrid(dom.playerGrid, false);
   buildGrid(dom.enemyGrid, true);
   bindEvents();
   setMobileView('player');
   renderAll();
 
-  // 起動時にバックグラウンドで GitHub Releases の更新を確認（オフライン時は無音スキップ）
-  setTimeout(() => {
-    runUpdateCheck(false);
-  }, 1200);
+  // Androidアプリ（APK）で起動しているときだけバックグラウンドで更新を確認
+  if (updater.isAndroidApp()) {
+    setTimeout(() => {
+      runUpdateCheck(false);
+    }, 1200);
+  }
 })();
