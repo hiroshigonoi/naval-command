@@ -669,8 +669,7 @@ html, body {
 /* グリッドフレーム & レーダースイープ */
 .grid-frame {
   position: relative;
-  width: 100%;
-  max-width: 460px;
+  width: clamp(240px, min(100%, 440px, calc(100dvh - 295px)), 440px);
   margin: 0 auto;
   aspect-ratio: 1 / 1;
   background: #04101a;
@@ -1562,7 +1561,40 @@ html, body {
   }
 
   .grid-frame {
-    max-width: min(100%, 480px);
+    width: clamp(200px, min(100%, 360px, calc(100dvh - 460px)), 360px);
+  }
+
+  .board-panel {
+    padding: 8px;
+    gap: 6px;
+  }
+
+  .command-deck {
+    padding: 8px 10px;
+    gap: 7px;
+  }
+
+  .ship-selector {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+  }
+
+  .ship-chip {
+    flex-direction: column;
+    gap: 1px;
+    padding: 5px 2px;
+    font-size: 0.72rem;
+    text-align: center;
+  }
+
+  .ship-chip small {
+    font-size: 0.65rem;
+  }
+
+  .cmd-btn {
+    padding: 7px 8px;
+    font-size: 0.8rem;
   }
 
   .cmd-btn kbd {
@@ -1572,9 +1604,15 @@ html, body {
   .deck-group {
     flex-direction: column;
     align-items: stretch;
+    gap: 6px;
   }
 
-  .deploy-actions,
+  .deploy-actions {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
   .weapon-rack {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
