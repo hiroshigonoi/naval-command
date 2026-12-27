@@ -9,11 +9,11 @@
   const COL_LABELS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
 
   const FLEET_TEMPLATE = [
-    { id: 'carrier', name: '空母', code: 'CVN', size: 5 },
-    { id: 'battleship', name: '戦艦', code: 'BB', size: 4 },
-    { id: 'cruiser', name: '巡洋艦', code: 'CG', size: 3 },
-    { id: 'submarine', name: '潜水艦', code: 'SSN', size: 3 },
-    { id: 'destroyer', name: '駆逐艦', code: 'DD', size: 2 }
+    { id: 'carrier', name: '空母', code: 'CVN', size: 5, isCarrier: true },
+    { id: 'battleship', name: '戦艦', code: 'BB', size: 4, isCarrier: false },
+    { id: 'cruiser', name: '巡洋艦', code: 'CG', size: 3, isCarrier: false },
+    { id: 'submarine', name: '潜水艦', code: 'SSN', size: 3, isCarrier: false },
+    { id: 'destroyer', name: '駆逐艦', code: 'DD', size: 2, isCarrier: false }
   ];
 
   function createEmptyBoard() {
@@ -26,18 +26,31 @@
     );
   }
 
-  function createFleet() {
-    return FLEET_TEMPLATE.map(tpl => ({
+  function createFleet(template) {
+    const src = Array.isArray(template) && template.length > 0 ? template : FLEET_TEMPLATE;
+    return src.map(tpl => ({
       id: tpl.id,
       name: tpl.name,
       code: tpl.code,
       size: tpl.size,
+      isCarrier: Boolean(tpl.isCarrier),
       placed: false,
       horizontal: true,
       cells: [],
       hits: 0,
       sunk: false
     }));
+  }
+
+  function shuffleArray(list) {
+    const arr = list.slice();
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = tmp;
+    }
+    return arr;
   }
 
   function coordLabel(r, c) {
@@ -50,7 +63,59 @@
       this.ai = new global.NavalAI(BOARD_SIZE);
       this.difficulty = 'normal'; // 'easy' | 'normal' | 'hard'
       this.mode = 'tactical'; // 'tactical' | 'classic'
+      this.activeScenario = null;
+      this.weapons = [];
+      this.weaponState = {};
+      this.lastEnemyShots = [];
       this.reset();
+    }
+
+    _initWeapons() {
+      if (this.activeScenario && Array.isArray(this.activeScenario.weapons)) {
+        this.weapons = this.activeScenario.weapons.map(w => ({ ...w }));
+      } else if (global.NavalScenarios && typeof global.NavalScenarios.getFreeWeapons === 'function') {
+        this.weapons = global.NavalScenarios.getFreeWeapons(this.mode);
+      } else {
+        this.weapons = [
+          {
+            id: 'normal',
+            kind: 'normal',
+            name: '主砲単発',
+            shortDesc: '通常砲撃',
+            icon: '🎯',
+            previewType: 'single',
+            consumesTurn: true,
+            unlimited: true,
+            ammo: null,
+            cooldown: 0,
+            requiresCarrier: false
+          }
+        ];
+      }
+
+      this.weaponState = {};
+      for (const w of this.weapons) {
+        this.weaponState[w.id] = {
+          ammo: w.unlimited ? null : (Number.isFinite(w.ammo) ? w.ammo : 0),
+          cooldownLeft: 0
+        };
+      }
+      this._syncLegacyAmmo();
+    }
+
+    _syncLegacyAmmo() {
+      const sonarState = this.weaponState.sonar;
+      const salvoState = this.weaponState.salvo;
+      if (sonarState && Number.isFinite(sonarState.ammo)) {
+        this.sonarAmmo = sonarState.ammo;
+      } else {
+        this.sonarAmmo = this.mode === 'tactical' && !this.activeScenario ? 1 : 0;
+      }
+      if (salvoState && Number.isFinite(salvoState.ammo)) {
+        this.salvoAmmo = salvoState.ammo;
+      } else {
+        this.salvoAmmo = this.mode === 'tactical' && !this.activeScenario ? 1 : 0;
+      }
     }
 
     reset() {
@@ -63,14 +128,80 @@
 
       this.playerBoard = createEmptyBoard();
       this.enemyBoard = createEmptyBoard();
-      this.playerShips = createFleet();
-      this.enemyShips = createFleet();
+
+      const pTpl = this.activeScenario ? this.activeScenario.playerFleet : FLEET_TEMPLATE;
+      const eTpl = this.activeScenario ? this.activeScenario.enemyFleet : FLEET_TEMPLATE;
+      this.playerShips = createFleet(pTpl);
+      this.enemyShips = createFleet(eTpl);
 
       this.sonarAmmo = this.mode === 'tactical' ? 1 : 0;
       this.salvoAmmo = this.mode === 'tactical' ? 1 : 0;
-      this.selectedWeapon = 'normal'; // 'normal' | 'sonar' | 'salvo'
-      this.sonarMarks = []; // { r, c, count }
+      this._initWeapons();
+      this.selectedWeapon = 'normal';
+      this.sonarMarks = []; // { r, c, count, source? }
       this.lastEnemyShot = null;
+      this.lastEnemyShots = [];
+    }
+
+    setScenario(scenario) {
+      this.activeScenario = scenario || null;
+      if (this.activeScenario && this.activeScenario.difficulty) {
+        this.difficulty = this.activeScenario.difficulty;
+      }
+      this.reset();
+    }
+
+    clearScenario() {
+      this.activeScenario = null;
+      this.reset();
+    }
+
+    getEffectiveDifficulty() {
+      if (this.activeScenario && this.activeScenario.difficulty) {
+        return this.activeScenario.difficulty;
+      }
+      return this.difficulty;
+    }
+
+    getActiveWeapons() {
+      return this.weapons;
+    }
+
+    getWeaponDef(weaponId) {
+      return this.weapons.find(w => w.id === weaponId) || null;
+    }
+
+    getCarrierStats(ships) {
+      const carriers = (ships || []).filter(s => s.isCarrier);
+      return {
+        total: carriers.length,
+        alive: carriers.filter(s => !s.sunk).length
+      };
+    }
+
+    getWeaponStatus(weaponId) {
+      const def = this.getWeaponDef(weaponId);
+      const st = this.weaponState[weaponId];
+      if (!def || !st) {
+        return { usable: false, reason: 'missing', ammo: 0, cooldownLeft: 0 };
+      }
+
+      if (def.requiresCarrier) {
+        const stats = this.getCarrierStats(this.playerShips);
+        if (stats.alive <= 0) {
+          return { usable: false, reason: 'carrier_lost', ammo: st.ammo, cooldownLeft: st.cooldownLeft };
+        }
+      }
+
+      if (!def.unlimited && st.ammo <= 0) {
+        return { usable: false, reason: 'empty', ammo: 0, cooldownLeft: st.cooldownLeft };
+      }
+
+      if (st.cooldownLeft > 0) {
+        return { usable: false, reason: 'cooldown', ammo: st.ammo, cooldownLeft: st.cooldownLeft };
+      }
+
+      return { usable: true, reason: 'ready', ammo: st.ammo, cooldownLeft: 0 };
     }
 
     setConfig({ difficulty, mode }) {
@@ -220,77 +351,129 @@
       return ships.every(s => s.sunk);
     }
 
-    playerFireNormal(r, c) {
-      if (this.phase !== 'battle' || this.turn !== 'player') {
-        return { ok: false };
+    _tickCooldowns() {
+      for (const id of Object.keys(this.weaponState)) {
+        if (this.weaponState[id].cooldownLeft > 0) {
+          this.weaponState[id].cooldownLeft -= 1;
+        }
       }
-      const res = this._applyShot(this.enemyBoard, this.enemyShips, r, c);
-      if (!res.valid) return { ok: false };
-
-      this.playerShots += 1;
-      if (res.hit) this.playerHits += 1;
-
-      if (this._checkAllSunk(this.enemyShips)) {
-        this.phase = 'gameover';
-        this.winner = 'player';
-      } else {
-        this.turn = 'enemy';
-      }
-
-      return { ok: true, weapon: 'normal', results: [res] };
     }
 
-    /**
-     * ソナー探査（3×3範囲内の敵艦マス数を検知・ターン消費なし）
-     */
-    playerUseSonar(r, c) {
-      if (this.phase !== 'battle' || this.turn !== 'player') return { ok: false };
-      if (this.sonarAmmo <= 0) return { ok: false };
-
-      let count = 0;
-      const scannedCells = [];
+    _collectArea3x3(r, c) {
+      const cells = [];
       for (let dr = -1; dr <= 1; dr++) {
         for (let dc = -1; dc <= 1; dc++) {
           const nr = r + dr;
           const nc = c + dc;
           if (nr >= 0 && nr < this.size && nc >= 0 && nc < this.size) {
-            scannedCells.push({ r: nr, c: nc });
-            if (this.enemyBoard[nr][nc].shipId) {
-              count += 1;
-            }
+            cells.push({ r: nr, c: nc });
           }
         }
       }
+      return cells;
+    }
 
-      this.sonarAmmo -= 1;
-      this.sonarMarks.push({ r, c, count });
-      this.selectedWeapon = 'normal';
+    _collectLineTargets(r, c, halfWidth) {
+      const targets = [];
+      for (let dc = -halfWidth; dc <= halfWidth; dc++) {
+        const nc = c + dc;
+        if (nc >= 0 && nc < this.size) {
+          targets.push([r, nc]);
+        }
+      }
+      return targets;
+    }
 
-      return {
-        ok: true,
-        weapon: 'sonar',
-        r,
-        c,
-        coord: coordLabel(r, c),
-        count,
-        scannedCells
-      };
+    _pickRandomUntouchedIn3x3(board, r, c, minCount, maxCount) {
+      const area = this._collectArea3x3(r, c);
+      const untouched = area.filter(pos => !board[pos.r][pos.c].hit && !board[pos.r][pos.c].miss);
+      if (untouched.length === 0) return [];
+      const minC = Math.max(1, minCount || 2);
+      const maxC = Math.max(minC, maxCount || 3);
+      const desired = minC + Math.floor(Math.random() * (maxC - minC + 1));
+      const count = Math.min(untouched.length, desired);
+      return shuffleArray(untouched).slice(0, count);
     }
 
     /**
-     * 十字一斉射撃（中心＋上下左右の最大5マス同時砲撃）
+     * 汎用兵装実行（シナリオ＆フリー戦の両方に対応）
      */
-    playerUseSalvo(r, c) {
-      if (this.phase !== 'battle' || this.turn !== 'player') return { ok: false };
-      if (this.salvoAmmo <= 0) return { ok: false };
+    playerUseWeapon(weaponId, r, c) {
+      if (this.phase !== 'battle' || this.turn !== 'player') {
+        return { ok: false };
+      }
 
-      const targets = [
-        [r, c],
-        [r - 1, c],
-        [r + 1, c],
-        [r, c - 1],
-        [r, c + 1]
-      ];
+      const def = this.getWeaponDef(weaponId);
+      const st = this.weaponState[weaponId];
+      if (!def || !st) return { ok: false };
+
+      const status = this.getWeaponStatus(weaponId);
+      if (!status.usable) {
+        return { ok: false, reason: status.reason };
+      }
+
+      // 索敵系（ソナー / 初期レーダー / 艦上偵察機）
+      if (def.kind === 'sonar' || def.kind === 'air_recon') {
+        const scannedCells = this._collectArea3x3(r, c);
+        let count = 0;
+        for (const pos of scannedCells) {
+          if (this.enemyBoard[pos.r][pos.c].shipId) count += 1;
+        }
+
+        if (!def.unlimited && Number.isFinite(st.ammo)) st.ammo -= 1;
+        if (def.cooldown > 0) st.cooldownLeft = def.cooldown;
+        this._syncLegacyAmmo();
+
+        this.sonarMarks.push({
+          r,
+          c,
+          count,
+          source: def.kind === 'air_recon' ? 'air' : 'sonar'
+        });
+        this.selectedWeapon = 'normal';
+
+        return {
+          ok: true,
+          weaponId: def.id,
+          weaponName: def.name,
+          kind: def.kind,
+          weapon: def.kind === 'air_recon' ? 'air_recon' : 'sonar',
+          airStyle: def.airStyle || 'prop',
+          r,
+          c,
+          coord: coordLabel(r, c),
+          count,
+          scannedCells,
+          consumesTurn: false
+        };
+      }
+
+      // 攻撃系
+      let targets = [];
+      if (def.kind === 'normal') {
+        targets = [[r, c]];
+      } else if (def.kind === 'salvo') {
+        targets = [
+          [r, c],
+          [r - 1, c],
+          [r + 1, c],
+          [r, c - 1],
+          [r, c + 1]
+        ];
+      } else if (def.kind === 'line3') {
+        targets = this._collectLineTargets(r, c, 1);
+      } else if (def.kind === 'line5') {
+        targets = this._collectLineTargets(r, c, 2);
+      } else if (def.kind === 'air_strike') {
+        const picks = this._pickRandomUntouchedIn3x3(
+          this.enemyBoard,
+          r,
+          c,
+          def.hitsMin || 2,
+          def.hitsMax || 3
+        );
+        targets = picks.map(p => [p.r, p.c]);
+      }
 
       const results = [];
       for (const [tr, tc] of targets) {
@@ -302,9 +485,11 @@
         }
       }
 
-      if (results.length === 0) return { ok: false };
+      if (results.length === 0) return { ok: false, reason: 'no_target' };
 
-      this.salvoAmmo -= 1;
+      if (!def.unlimited && Number.isFinite(st.ammo)) st.ammo -= 1;
+      if (def.cooldown > 0) st.cooldownLeft = def.cooldown;
+      this._syncLegacyAmmo();
       this.selectedWeapon = 'normal';
 
       if (this._checkAllSunk(this.enemyShips)) {
@@ -314,7 +499,40 @@
         this.turn = 'enemy';
       }
 
-      return { ok: true, weapon: 'salvo', coord: coordLabel(r, c), results };
+      return {
+        ok: true,
+        weaponId: def.id,
+        weaponName: def.name,
+        kind: def.kind,
+        weapon: def.id,
+        airStyle: def.airStyle || 'prop',
+        coord: coordLabel(r, c),
+        center: { r, c },
+        results,
+        consumesTurn: true
+      };
+    }
+
+    playerFireNormal(r, c) {
+      const res = this.playerUseWeapon('normal', r, c);
+      if (!res.ok) return { ok: false };
+      return { ok: true, weapon: 'normal', results: res.results };
+    }
+
+    /**
+     * ソナー探査（3×3範囲内の敵艦マス数を検知・ターン消費なし）
+     */
+    playerUseSonar(r, c) {
+      return this.playerUseWeapon('sonar', r, c);
+    }
+
+    /**
+     * 十字一斉射撃（中心＋上下左右の最大5マス同時砲撃）
+     */
+    playerUseSalvo(r, c) {
+      const res = this.playerUseWeapon('salvo', r, c);
+      if (!res.ok) return { ok: false };
+      return { ok: true, weapon: 'salvo', coord: res.coord, results: res.results };
     }
 
     enemyFire() {
@@ -322,11 +540,52 @@
         return { ok: false };
       }
 
-      const target = this.ai.chooseTarget(this.playerBoard, this.playerShips, this.difficulty);
+      const carrierBefore = this.getCarrierStats(this.playerShips);
+      const effDiff = this.getEffectiveDifficulty();
+      const target = this.ai.chooseTarget(this.playerBoard, this.playerShips, effDiff);
       if (!target) return { ok: false };
 
-      const res = this._applyShot(this.playerBoard, this.playerShips, target.r, target.c);
-      this.lastEnemyShot = { r: target.r, c: target.c };
+      const enemyAirCfg = this.activeScenario && this.activeScenario.enemyAirstrike;
+      const enemyCarriers = this.getCarrierStats(this.enemyShips);
+      const canEnemyAirstrike = Boolean(
+        enemyAirCfg &&
+        enemyAirCfg.enabled &&
+        enemyAirCfg.interval > 0 &&
+        this.turnCount > 0 &&
+        this.turnCount % enemyAirCfg.interval === 0 &&
+        (!enemyAirCfg.requiresCarrier || enemyCarriers.alive > 0)
+      );
+
+      let results = [];
+      let isAirstrike = false;
+      if (canEnemyAirstrike) {
+        const picks = this._pickRandomUntouchedIn3x3(
+          this.playerBoard,
+          target.r,
+          target.c,
+          enemyAirCfg.hitsMin || 2,
+          enemyAirCfg.hitsMax || 2
+        );
+        for (const p of picks) {
+          const shot = this._applyShot(this.playerBoard, this.playerShips, p.r, p.c);
+          if (shot.valid) results.push(shot);
+        }
+        if (results.length > 0) {
+          isAirstrike = true;
+        }
+      }
+
+      if (!isAirstrike) {
+        const single = this._applyShot(this.playerBoard, this.playerShips, target.r, target.c);
+        if (!single.valid) return { ok: false };
+        results = [single];
+      }
+
+      this.lastEnemyShots = results.map(s => ({ r: s.r, c: s.c }));
+      this.lastEnemyShot = this.lastEnemyShots[this.lastEnemyShots.length - 1];
+
+      const carrierAfter = this.getCarrierStats(this.playerShips);
+      const justLostAllCarriers = carrierBefore.total > 0 && carrierBefore.alive > 0 && carrierAfter.alive === 0;
 
       if (this._checkAllSunk(this.playerShips)) {
         this.phase = 'gameover';
@@ -334,9 +593,28 @@
       } else {
         this.turn = 'player';
         this.turnCount += 1;
+        this._tickCooldowns();
       }
 
-      return { ok: true, result: res };
+      // 空母を全喪失したら航空兵装の選択を解除
+      if (justLostAllCarriers) {
+        const curDef = this.getWeaponDef(this.selectedWeapon);
+        if (curDef && curDef.requiresCarrier) {
+          this.selectedWeapon = 'normal';
+        }
+      }
+
+      return {
+        ok: true,
+        result: results[0],
+        results,
+        isAirstrike,
+        center: { r: target.r, c: target.c },
+        centerCoord: coordLabel(target.r, target.c),
+        airStyle: isAirstrike ? (enemyAirCfg.airStyle || 'prop') : null,
+        airLabel: isAirstrike ? (enemyAirCfg.label || '敵艦載機編隊') : null,
+        justLostAllCarriers
+      };
     }
 
     getAccuracy() {

@@ -6,6 +6,7 @@
   'use strict';
 
   const STORAGE_KEY = 'naval_command_prefs_v1';
+  const SCENARIO_PROGRESS_KEY = 'naval_command_scenarios_v1';
 
   const DIFF_INFO = {
     easy: {
@@ -42,6 +43,9 @@
   let onlineCreateMode = 'tactical';
   let onlineBusy = false;
   let onlineResultShown = false;
+  let airAnimBusy = false;
+  let viewingScenario = null;
+  let scenarioProgress = {};
 
   // DOM参照
   const dom = {
@@ -71,6 +75,33 @@
     btnWeaponSalvo: document.getElementById('btnWeaponSalvo'),
     sonarAmmo: document.getElementById('sonarAmmo'),
     salvoAmmo: document.getElementById('salvoAmmo'),
+    weaponRack: document.getElementById('weaponRack'),
+    playerAirLayer: document.getElementById('playerAirLayer'),
+    enemyAirLayer: document.getElementById('enemyAirLayer'),
+    btnScenario: document.getElementById('btnScenario'),
+    scenarioBar: document.getElementById('scenarioBar'),
+    scenarioBarCode: document.getElementById('scenarioBarCode'),
+    scenarioBarTitle: document.getElementById('scenarioBarTitle'),
+    scenarioCarrierPill: document.getElementById('scenarioCarrierPill'),
+    btnSwitchScenario: document.getElementById('btnSwitchScenario'),
+    btnExitScenario: document.getElementById('btnExitScenario'),
+    scenarioModal: document.getElementById('scenarioModal'),
+    btnCloseScenario: document.getElementById('btnCloseScenario'),
+    scenarioListView: document.getElementById('scenarioListView'),
+    scenarioList: document.getElementById('scenarioList'),
+    scenarioBriefView: document.getElementById('scenarioBriefView'),
+    briefCode: document.getElementById('briefCode'),
+    briefEra: document.getElementById('briefEra'),
+    briefTitle: document.getElementById('briefTitle'),
+    briefSubtitle: document.getElementById('briefSubtitle'),
+    briefText: document.getElementById('briefText'),
+    briefFleet: document.getElementById('briefFleet'),
+    briefWeapons: document.getElementById('briefWeapons'),
+    briefCarrierNote: document.getElementById('briefCarrierNote'),
+    btnScenarioBack: document.getElementById('btnScenarioBack'),
+    btnScenarioLaunch: document.getElementById('btnScenarioLaunch'),
+    btnNextScenario: document.getElementById('btnNextScenario'),
+    resultActions: document.querySelector('.result-actions'),
     statTurn: document.getElementById('statTurn'),
     statAccuracy: document.getElementById('statAccuracy'),
     statDifficulty: document.getElementById('statDifficulty'),
@@ -169,6 +200,235 @@
     }
   }
 
+  function loadScenarioProgress() {
+    try {
+      const raw = localStorage.getItem(SCENARIO_PROGRESS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          scenarioProgress = parsed;
+        }
+      }
+    } catch (_) {
+      scenarioProgress = {};
+    }
+  }
+
+  function saveScenarioProgress() {
+    try {
+      localStorage.setItem(SCENARIO_PROGRESS_KEY, JSON.stringify(scenarioProgress));
+    } catch (_) {
+      // ignore storage errors
+    }
+  }
+
+  function markScenarioCleared(scenarioId, turns) {
+    if (!scenarioId) return;
+    const prev = scenarioProgress[scenarioId];
+    const bestTurns = prev && Number.isFinite(prev.bestTurns)
+      ? Math.min(prev.bestTurns, turns)
+      : turns;
+    scenarioProgress[scenarioId] = { cleared: true, bestTurns };
+    saveScenarioProgress();
+  }
+
+  function applyScenarioTheme() {
+    const classes = ['theme-tsushima', 'theme-atlantic', 'theme-midway', 'theme-aegis'];
+    document.body.classList.remove(...classes);
+    if (game.activeScenario && game.activeScenario.themeClass) {
+      document.body.classList.add(game.activeScenario.themeClass);
+    }
+  }
+
+  function buildAircraftSvg(style, isRecon) {
+    if (style === 'jet') {
+      const jet = (x, y, s, fill) =>
+        `<g transform="translate(${x},${y}) scale(${s})">
+          <path d="M22,0 L28,16 L46,32 L46,38 L27,32 L25,44 L34,50 L34,54 L22,50 L10,54 L10,50 L19,44 L17,32 L-2,38 L-2,32 L16,16 Z" fill="${fill}" stroke="#7ef0ff" stroke-width="1.2"/>
+          <path d="M22,8 L25,20 L22,22 L19,20 Z" fill="#0d2233"/>
+        </g>`;
+      if (isRecon) {
+        return `<svg viewBox="0 0 60 64" xmlns="http://www.w3.org/2000/svg">${jet(8, 4, 0.96, '#d9f4ff')}</svg>`;
+      }
+      return `<svg viewBox="0 0 132 112" xmlns="http://www.w3.org/2000/svg">
+        ${jet(44, 6, 0.85, '#d9f4ff')}
+        ${jet(6, 48, 0.78, '#b6e6fa')}
+        ${jet(80, 48, 0.78, '#b6e6fa')}
+      </svg>`;
+    }
+
+    const prop = (x, y, s, fill, accent) =>
+      `<g transform="translate(${x},${y}) scale(${s})">
+        <path d="M22,2 L26,18 L48,22 L48,29 L26,29 L24,44 L33,47 L33,51 L22,49 L11,51 L11,47 L20,44 L18,29 L-4,29 L-4,22 L18,18 Z" fill="${fill}" stroke="#1a242b" stroke-width="1.3"/>
+        <circle cx="22" cy="24" r="3.4" fill="${accent}"/>
+        <line x1="15" y1="2" x2="29" y2="2" stroke="#ffe7a3" stroke-width="2" stroke-linecap="round"/>
+      </g>`;
+
+    if (isRecon) {
+      return `<svg viewBox="0 0 60 64" xmlns="http://www.w3.org/2000/svg">${prop(8, 4, 0.96, '#d8e3e8', '#00d4ff')}</svg>`;
+    }
+    return `<svg viewBox="0 0 132 112" xmlns="http://www.w3.org/2000/svg">
+      ${prop(44, 4, 0.9, '#e7ecef', '#ffb800')}
+      ${prop(4, 48, 0.82, '#c5d1d8', '#ff6b52')}
+      ${prop(80, 48, 0.82, '#c5d1d8', '#ff6b52')}
+    </svg>`;
+  }
+
+  function cellCenterPercent(r, c) {
+    // グリッドは先頭行・列が座標ラベル(20px)、残り10x10マス
+    const xPct = 8 + ((c + 0.5) / game.size) * 89;
+    const yPct = 8 + ((r + 0.5) / game.size) * 89;
+    return { xPct, yPct };
+  }
+
+  function playAirAnimation(layerEl, { airStyle = 'prop', isRecon = false, isEnemy = false, targetCells = [], onImpact } = {}) {
+    return new Promise(resolve => {
+      if (!layerEl) {
+        if (typeof onImpact === 'function') onImpact();
+        resolve();
+        return;
+      }
+
+      const rect = layerEl.getBoundingClientRect();
+      const flyW = Math.max(240, rect.width || 380);
+      const flyH = Math.max(240, rect.height || 380);
+
+      const squad = document.createElement('div');
+      squad.className = `air-squadron${isEnemy ? ' enemy-flight' : ''}${isRecon ? ' recon-flight' : ''}`;
+      squad.style.setProperty('--fly-w', `${flyW}px`);
+      squad.style.setProperty('--fly-h', `${flyH}px`);
+      squad.innerHTML = buildAircraftSvg(airStyle, isRecon);
+      layerEl.appendChild(squad);
+
+      audio.playAircraftFlyby(airStyle);
+
+      const flashDelay = isRecon ? 360 : 420;
+      const impactTimer = setTimeout(() => {
+        if (!isRecon && targetCells.length > 0) {
+          audio.playBombDrop(targetCells.length);
+        }
+        targetCells.forEach((pos, idx) => {
+          setTimeout(() => {
+            const { xPct, yPct } = cellCenterPercent(pos.r, pos.c);
+            const flash = document.createElement('div');
+            flash.className = `air-flash${isRecon ? ' recon-ping' : ''}`;
+            flash.style.left = `${xPct}%`;
+            flash.style.top = `${yPct}%`;
+            layerEl.appendChild(flash);
+            setTimeout(() => flash.remove(), 680);
+          }, idx * 110);
+        });
+        if (typeof onImpact === 'function') {
+          onImpact();
+        }
+      }, flashDelay);
+
+      const totalMs = isRecon ? 980 : 1120;
+      setTimeout(() => {
+        clearTimeout(impactTimer);
+        squad.remove();
+        resolve();
+      }, totalMs);
+    });
+  }
+
+  function renderScenarioList() {
+    if (!window.NavalScenarios) return;
+    const list = window.NavalScenarios.list();
+    dom.scenarioList.innerHTML = '';
+
+    for (const sc of list) {
+      const prog = scenarioProgress[sc.id];
+      const cleared = Boolean(prog && prog.cleared);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `scenario-item${cleared ? ' cleared' : ''}`;
+
+      const tagsHtml = (sc.tags || [])
+        .map(t => `<span class="scenario-tag">${t}</span>`)
+        .join('');
+
+      btn.innerHTML = `
+        <div class="scenario-item-top">
+          <div class="scenario-item-meta">
+            <span class="scenario-pill">${sc.code}</span>
+            <span class="scenario-era">${sc.era}</span>
+          </div>
+          ${cleared ? `<span class="clear-badge">★ CLEAR (${prog.bestTurns}T)</span>` : ''}
+        </div>
+        <div class="scenario-item-title">${sc.title}<small>${sc.subtitle}</small></div>
+        <p class="scenario-item-desc">${sc.summary}</p>
+        <div class="scenario-tags">${tagsHtml}</div>
+      `;
+      btn.addEventListener('click', () => openScenarioBrief(sc));
+      dom.scenarioList.appendChild(btn);
+    }
+  }
+
+  function openScenarioModal() {
+    viewingScenario = null;
+    renderScenarioList();
+    dom.scenarioBriefView.classList.add('hidden');
+    dom.scenarioListView.classList.remove('hidden');
+    dom.scenarioModal.classList.remove('hidden');
+  }
+
+  function openScenarioBrief(sc) {
+    viewingScenario = sc;
+    dom.briefCode.textContent = sc.code;
+    dom.briefEra.textContent = sc.era;
+    dom.briefTitle.textContent = sc.title;
+    dom.briefSubtitle.textContent = sc.subtitle;
+    dom.briefText.textContent = sc.briefing;
+
+    dom.briefFleet.innerHTML = sc.playerFleet
+      .map(s => `<span class="brief-chip${s.isCarrier ? ' carrier' : ''}">${s.isCarrier ? '✈ ' : ''}${s.name} (${s.size})</span>`)
+      .join('');
+
+    dom.briefWeapons.innerHTML = sc.weapons
+      .map(w => `<div class="brief-weapon-row"><span>${w.icon}</span><strong>${w.name}</strong><small style="color:var(--text-muted);margin-left:auto;">${w.shortDesc}${w.requiresCarrier ? '・空母必須' : ''}${w.unlimited ? '' : `・${w.ammo}回`}</small></div>`)
+      .join('');
+
+    const hasCarrierWeapon = sc.weapons.some(w => w.requiresCarrier);
+    dom.briefCarrierNote.classList.toggle('hidden', !hasCarrierWeapon);
+
+    dom.scenarioListView.classList.add('hidden');
+    dom.scenarioBriefView.classList.remove('hidden');
+  }
+
+  function launchScenario(sc) {
+    if (!sc) return;
+    if (enemyTurnTimer) clearTimeout(enemyTurnTimer);
+    if (online.active) {
+      leaveOnlineMode(false);
+    }
+    airAnimBusy = false;
+    game.setScenario(sc);
+    applyScenarioTheme();
+    selectedShipId = game.playerShips[0].id;
+    horizontal = true;
+    dom.scenarioModal.classList.add('hidden');
+    dom.resultModal.classList.add('hidden');
+    setMobileView('player');
+    setLog(`【${sc.title}】艦隊を配置して出撃してください。`);
+    showToast(`⚓ ${sc.code}「${sc.title}」開始！`, false);
+    renderAll();
+  }
+
+  function exitScenarioMode() {
+    if (enemyTurnTimer) clearTimeout(enemyTurnTimer);
+    airAnimBusy = false;
+    game.clearScenario();
+    applyScenarioTheme();
+    selectedShipId = game.playerShips[0].id;
+    horizontal = true;
+    dom.resultModal.classList.add('hidden');
+    setMobileView('player');
+    setLog('フリー対戦モードに戻りました。艦隊を配置してください。');
+    showToast('フリー対戦モードに戻りました', false);
+    renderAll();
+  }
+
   function showToast(message, isAlert = false) {
     if (toastTimer) clearTimeout(toastTimer);
     dom.toastBanner.textContent = message;
@@ -265,20 +525,32 @@
 
   function previewEnemyWeapon(r, c) {
     clearEnemyPreview();
-    if (game.phase !== 'battle' || game.turn !== 'player') return;
-    if (game.selectedWeapon === 'normal') return;
+    if (game.phase !== 'battle' || game.turn !== 'player' || airAnimBusy) return;
+    const def = game.getWeaponDef(game.selectedWeapon);
+    if (!def || def.previewType === 'single') return;
 
-    if (game.selectedWeapon === 'sonar') {
+    if (def.previewType === 'area3x3') {
+      const cls = (def.kind === 'sonar' || def.kind === 'air_recon') ? 'sonar-preview' : 'weapon-preview';
       for (let dr = -1; dr <= 1; dr++) {
         for (let dc = -1; dc <= 1; dc++) {
           const el = getCellEl(dom.enemyGrid, r + dr, c + dc);
-          if (el) el.classList.add('sonar-preview');
+          if (el) el.classList.add(cls);
         }
       }
-    } else if (game.selectedWeapon === 'salvo') {
+    } else if (def.previewType === 'cross5') {
       const targets = [[r, c], [r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]];
       for (const [tr, tc] of targets) {
         const el = getCellEl(dom.enemyGrid, tr, tc);
+        if (el) el.classList.add('weapon-preview');
+      }
+    } else if (def.previewType === 'line3h') {
+      for (let dc = -1; dc <= 1; dc++) {
+        const el = getCellEl(dom.enemyGrid, r, c + dc);
+        if (el) el.classList.add('weapon-preview');
+      }
+    } else if (def.previewType === 'line5h') {
+      for (let dc = -2; dc <= 2; dc++) {
+        const el = getCellEl(dom.enemyGrid, r, c + dc);
         if (el) el.classList.add('weapon-preview');
       }
     }
@@ -313,7 +585,7 @@
   }
 
   async function onEnemyCellClick(r, c) {
-    if (game.phase !== 'battle' || game.turn !== 'player') return;
+    if (game.phase !== 'battle' || game.turn !== 'player' || airAnimBusy) return;
 
     if (online.active) {
       if (onlineBusy) return;
@@ -336,53 +608,93 @@
       return;
     }
 
-    if (game.selectedWeapon === 'sonar') {
-      const res = game.playerUseSonar(r, c);
-      if (!res.ok) return;
+    const weaponId = game.selectedWeapon;
+    const action = game.playerUseWeapon(weaponId, r, c);
+    if (!action.ok) {
+      if (action.reason === 'carrier_lost') {
+        showToast('⚠ 空母がすべて撃沈されているため発艦できません', true);
+      } else if (action.reason === 'no_target') {
+        showToast('その範囲に未攻撃のマスがありません', true);
+      }
+      return;
+    }
+    clearEnemyPreview();
+
+    // 索敵系（ソナー / 初期レーダー / 艦上偵察機）
+    if (action.kind === 'sonar' || action.kind === 'air_recon') {
+      if (action.kind === 'air_recon') {
+        airAnimBusy = true;
+        renderControls();
+        await playAirAnimation(dom.enemyAirLayer, {
+          airStyle: action.airStyle,
+          isRecon: true,
+          isEnemy: false,
+          targetCells: [{ r: action.r, c: action.c }],
+          onImpact: () => {
+            audio.playSonar();
+            renderAll();
+          }
+        });
+        airAnimBusy = false;
+        setLog(`${action.weaponName} [${action.coord}周辺3×3]：敵艦反応 ${action.count} マス！（ターン消費なし・続けて攻撃可能）`);
+        showToast(`🛩 偵察報告：${action.count} マス`, false);
+        renderAll();
+        return;
+      }
+
       audio.playSonar();
-      clearEnemyPreview();
-      const msg = `ソナー探査 [${res.coord}周辺3×3]：敵艦反応 ${res.count} マス！（ターン消費なし・続けて砲撃可能）`;
-      setLog(msg);
-      showToast(`📡 ソナー反応：${res.count} マス`, false);
+      setLog(`${action.weaponName} [${action.coord}周辺3×3]：敵艦反応 ${action.count} マス！（ターン消費なし・続けて砲撃可能）`);
+      showToast(`📡 探査反応：${action.count} マス`, false);
       renderAll();
       return;
     }
 
-    let action;
-    if (game.selectedWeapon === 'salvo') {
-      action = game.playerUseSalvo(r, c);
-    } else {
-      action = game.playerFireNormal(r, c);
-    }
+    // 攻撃結果メッセージ構築関数
+    const reportAttackResult = () => {
+      const hits = action.results.filter(x => x.hit);
+      const sunkShips = action.results.filter(x => x.sunk).map(x => x.ship);
 
-    if (!action.ok) return;
-    clearEnemyPreview();
-
-    const hits = action.results.filter(x => x.hit);
-    const sunkShips = action.results.filter(x => x.sunk).map(x => x.ship);
-
-    if (sunkShips.length > 0) {
-      audio.playSunk();
-      const names = sunkShips.map(s => s.name).join('・');
-      setLog(`敵 ${names} を撃沈しました！`);
-      showToast(`💥 敵 ${names} を撃沈！`, false);
-    } else if (hits.length > 0) {
-      audio.playHit();
-      if (action.weapon === 'salvo') {
-        setLog(`十字一斉射撃 [${action.coord}]：${action.results.length}発中 ${hits.length}発命中！`);
+      if (sunkShips.length > 0) {
+        audio.playSunk();
+        const names = sunkShips.map(s => s.name).join('・');
+        setLog(`${action.weaponName}により敵 ${names} を撃沈しました！`);
+        showToast(`💥 敵 ${names} を撃沈！`, false);
+      } else if (hits.length > 0) {
+        audio.playHit();
+        if (action.kind === 'normal') {
+          setLog(`主砲命中！ [${hits[0].coord}] 敵艦に損害を与えました。`);
+        } else {
+          setLog(`${action.weaponName} [${action.coord}]：${action.results.length}発中 ${hits.length}発命中！`);
+        }
       } else {
-        setLog(`主砲命中！ [${hits[0].coord}] 敵艦に損害を与えました。`);
+        audio.playSplash();
+        if (action.kind === 'normal') {
+          setLog(`着弾 [${action.results[0].coord}]：外れ（水柱）。`);
+        } else {
+          setLog(`${action.weaponName} [${action.coord}]：命中なし（すべて水柱）。`);
+        }
       }
-    } else {
-      audio.playSplash();
-      if (action.weapon === 'salvo') {
-        setLog(`十字一斉射撃 [${action.coord}]：命中なし（すべて水柱）。`);
-      } else {
-        setLog(`着弾 [${action.results[0].coord}]：外れ（水柱）。`);
-      }
-    }
+    };
 
-    renderAll();
+    if (action.kind === 'air_strike') {
+      airAnimBusy = true;
+      renderControls();
+      await playAirAnimation(dom.enemyAirLayer, {
+        airStyle: action.airStyle,
+        isRecon: false,
+        isEnemy: false,
+        targetCells: action.results.map(x => ({ r: x.r, c: x.c })),
+        onImpact: () => {
+          reportAttackResult();
+          renderAll();
+        }
+      });
+      airAnimBusy = false;
+      renderAll();
+    } else {
+      reportAttackResult();
+      renderAll();
+    }
 
     if (game.phase === 'gameover') {
       handleGameOver();
@@ -394,24 +706,59 @@
 
   function scheduleEnemyTurn() {
     if (enemyTurnTimer) clearTimeout(enemyTurnTimer);
-    enemyTurnTimer = setTimeout(() => {
+    enemyTurnTimer = setTimeout(async () => {
       const res = game.enemyFire();
       if (!res.ok) return;
-      const shot = res.result;
 
-      if (shot.sunk) {
-        audio.playSunk();
-        setLog(`警告！敵の砲撃 [${shot.coord}] により、自軍 ${shot.ship.name} が撃沈されました！`);
-        showToast(`⚠ 自軍 ${shot.ship.name} が撃沈されました`, true);
-      } else if (shot.hit) {
-        audio.playHit();
-        setLog(`被弾！敵の砲撃が [${shot.coord}] に命中！`);
+      const reportEnemyResult = () => {
+        const shots = res.results || [res.result];
+        const sunkShips = shots.filter(s => s.sunk).map(s => s.ship);
+        const hits = shots.filter(s => s.hit);
+
+        if (sunkShips.length > 0) {
+          audio.playSunk();
+          const names = sunkShips.map(s => s.name).join('・');
+          setLog(res.isAirstrike
+            ? `警告！${res.airLabel}の爆撃 [${res.centerCoord}周辺] により、自軍 ${names} が撃沈されました！`
+            : `警告！敵の砲撃 [${shots[0].coord}] により、自軍 ${names} が撃沈されました！`);
+          showToast(`⚠ 自軍 ${names} が撃沈されました`, true);
+        } else if (hits.length > 0) {
+          audio.playHit();
+          setLog(res.isAirstrike
+            ? `被弾！${res.airLabel} [${res.centerCoord}周辺]：${shots.length}発中 ${hits.length}発命中！`
+            : `被弾！敵の砲撃が [${hits[0].coord}] に命中！`);
+        } else {
+          audio.playSplash();
+          setLog(res.isAirstrike
+            ? `${res.airLabel} [${res.centerCoord}周辺] は外れました。次は自軍の番です。`
+            : `敵の砲撃 [${shots[0].coord}] は外れました。次は自軍の番です。`);
+        }
+
+        if (res.justLostAllCarriers) {
+          setLog('🚨 全空母喪失！自軍の艦載機・偵察機は以降発艦不能になりました！');
+          showToast('🚨 全空母喪失！艦載機が発艦不能！', true);
+        }
+      };
+
+      if (res.isAirstrike) {
+        airAnimBusy = true;
+        renderControls();
+        await playAirAnimation(dom.playerAirLayer, {
+          airStyle: res.airStyle || 'prop',
+          isRecon: false,
+          isEnemy: true,
+          targetCells: res.results.map(x => ({ r: x.r, c: x.c })),
+          onImpact: () => {
+            reportEnemyResult();
+            renderAll();
+          }
+        });
+        airAnimBusy = false;
+        renderAll();
       } else {
-        audio.playSplash();
-        setLog(`敵の砲撃 [${shot.coord}] は外れました。次は自軍の番です。`);
+        reportEnemyResult();
+        renderAll();
       }
-
-      renderAll();
 
       if (game.phase === 'gameover') {
         handleGameOver();
@@ -421,12 +768,18 @@
 
   function handleGameOver() {
     const isWin = game.winner === 'player';
+    const sc = game.activeScenario;
+    const nextSc = (isWin && sc && window.NavalScenarios) ? window.NavalScenarios.getNext(sc.id) : null;
+
     if (isWin) {
       audio.playVictory();
-      dom.resultBadge.textContent = 'MISSION COMPLETE';
+      dom.resultBadge.textContent = sc ? `${sc.code} CLEAR` : 'MISSION COMPLETE';
       dom.resultBadge.classList.remove('defeat');
-      dom.resultTitle.textContent = '完全勝利！';
+      dom.resultTitle.textContent = sc ? `${sc.title} 勝利！` : '完全勝利！';
       dom.resultSub.textContent = '敵艦隊をすべて撃沈し、制海権を確保しました。';
+      if (sc) {
+        markScenarioCleared(sc.id, game.turnCount);
+      }
     } else {
       audio.playDefeat();
       dom.resultBadge.textContent = 'FLEET LOST';
@@ -435,9 +788,17 @@
       dom.resultSub.textContent = '自軍艦隊が全滅しました。態勢を立て直して再挑戦しましょう。';
     }
 
+    if (dom.btnNextScenario && dom.resultActions) {
+      dom.btnNextScenario.classList.toggle('hidden', !nextSc);
+      dom.resultActions.classList.toggle('has-next', Boolean(nextSc));
+      if (nextSc) {
+        dom.btnNextScenario.textContent = `➡ ${nextSc.title}へ`;
+      }
+    }
+
     dom.resTurns.textContent = String(game.turnCount);
     dom.resAccuracy.textContent = `${game.getAccuracy()}%`;
-    dom.resSurvived.textContent = `${game.getAliveCount(game.playerShips)}/5`;
+    dom.resSurvived.textContent = `${game.getAliveCount(game.playerShips)}/${game.playerShips.length}`;
     dom.resultModal.classList.remove('hidden');
   }
 
@@ -446,7 +807,17 @@
     const sonarMap = new Map();
     if (isEnemy) {
       for (const m of game.sonarMarks) {
-        sonarMap.set(`${m.r},${m.c}`, m.count);
+        sonarMap.set(`${m.r},${m.c}`, m);
+      }
+    }
+
+    const lastShotSet = new Set();
+    if (!isEnemy) {
+      const list = Array.isArray(game.lastEnemyShots) && game.lastEnemyShots.length > 0
+        ? game.lastEnemyShots
+        : (game.lastEnemyShot ? [game.lastEnemyShot] : []);
+      for (const s of list) {
+        lastShotSet.add(`${s.r},${s.c}`);
       }
     }
 
@@ -470,7 +841,7 @@
           } else if (cell.miss) {
             el.classList.add('miss');
           }
-          if (game.lastEnemyShot && game.lastEnemyShot.r === r && game.lastEnemyShot.c === c) {
+          if (lastShotSet.has(`${r},${c}`)) {
             el.classList.add('last-shot');
           }
           if (game.phase !== 'deploy') el.classList.add('disabled');
@@ -491,10 +862,10 @@
 
           const key = `${r},${c}`;
           if (sonarMap.has(key) && !cell.hit && !cell.miss) {
-            const count = sonarMap.get(key);
+            const mark = sonarMap.get(key);
             const badge = document.createElement('span');
-            badge.className = `sonar-badge${count === 0 ? ' zero' : ''}`;
-            badge.textContent = String(count);
+            badge.className = `sonar-badge${mark.count === 0 ? ' zero' : ''}${mark.source === 'air' ? ' air' : ''}`;
+            badge.textContent = String(mark.count);
             el.appendChild(badge);
           }
         }
@@ -506,11 +877,11 @@
     container.innerHTML = '';
     for (const ship of ships) {
       const item = document.createElement('div');
-      item.className = `roster-item${ship.sunk ? ' sunk' : ''}`;
+      item.className = `roster-item${ship.sunk ? ' sunk' : ''}${ship.isCarrier ? ' is-carrier' : ''}`;
 
       const name = document.createElement('span');
       name.className = 'roster-name';
-      name.textContent = ship.name;
+      name.textContent = `${ship.isCarrier ? '✈' : ''}${ship.name}`;
 
       const pips = document.createElement('div');
       pips.className = 'roster-pips';
@@ -537,7 +908,7 @@
 
       btn.innerHTML = `
         <span class="chip-check">${ship.placed ? '✓' : '▸'}</span>
-        <span>${ship.name}</span>
+        <span>${ship.isCarrier ? '✈' : ''}${ship.name}</span>
         <small>(${ship.size})</small>
       `;
       btn.addEventListener('click', () => {
@@ -545,6 +916,99 @@
         renderShipSelector();
       });
       dom.shipSelector.appendChild(btn);
+    }
+  }
+
+  function renderWeaponRack() {
+    if (!dom.weaponRack) return;
+    dom.weaponRack.innerHTML = '';
+
+    let weapons;
+    if (online.active) {
+      weapons = window.NavalScenarios
+        ? window.NavalScenarios.getFreeWeapons(game.mode)
+        : [{ id: 'normal', kind: 'normal', name: '主砲単発', shortDesc: '通常砲撃', icon: '🎯', unlimited: true }];
+    } else {
+      weapons = game.getActiveWeapons();
+    }
+
+    for (const w of weapons) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'weapon-btn';
+      btn.dataset.weapon = w.id;
+      btn.dataset.kind = w.kind;
+
+      let disabled = game.phase !== 'battle' || airAnimBusy;
+      let subText = w.shortDesc;
+
+      if (online.active) {
+        if (w.id === 'sonar') {
+          subText = `${w.shortDesc} (${game.sonarAmmo})`;
+          if (game.sonarAmmo <= 0) disabled = true;
+        } else if (w.id === 'salvo') {
+          subText = `${w.shortDesc} (${game.salvoAmmo})`;
+          if (game.salvoAmmo <= 0) disabled = true;
+        }
+      } else {
+        const st = game.getWeaponStatus(w.id);
+        if (!st.usable) {
+          disabled = true;
+          if (st.reason === 'carrier_lost') {
+            btn.classList.add('locked-carrier');
+            subText = '空母喪失（発艦不可）';
+          } else if (st.reason === 'cooldown') {
+            btn.classList.add('cooldown-wait');
+            subText = `準備中（あと${st.cooldownLeft}T）`;
+          } else if (st.reason === 'empty') {
+            subText = `${w.shortDesc} (残0)`;
+          }
+        } else if (!w.unlimited) {
+          subText = `${w.shortDesc} (残${st.ammo})`;
+        }
+      }
+
+      btn.disabled = disabled;
+      if (game.selectedWeapon === w.id && !disabled) {
+        btn.classList.add('active');
+      }
+
+      btn.innerHTML = `
+        <span class="weapon-icon">${w.icon}</span>
+        <span class="weapon-info">
+          <strong>${w.name}</strong>
+          <small>${subText}</small>
+        </span>
+      `;
+      btn.addEventListener('click', () => {
+        if (btn.disabled) return;
+        game.selectedWeapon = w.id;
+        renderControls();
+        renderStatus();
+      });
+      dom.weaponRack.appendChild(btn);
+    }
+  }
+
+  function renderScenarioBar() {
+    if (!dom.scenarioBar) return;
+    const sc = game.activeScenario;
+    const show = Boolean(sc && !online.active);
+    dom.scenarioBar.classList.toggle('hidden', !show);
+    if (!show) return;
+
+    dom.scenarioBarCode.textContent = sc.code;
+    dom.scenarioBarTitle.textContent = `${sc.title}（${sc.era}）`;
+
+    const cStats = game.getCarrierStats(game.playerShips);
+    if (cStats.total > 0) {
+      dom.scenarioCarrierPill.classList.remove('hidden');
+      dom.scenarioCarrierPill.classList.toggle('lost', cStats.alive === 0);
+      dom.scenarioCarrierPill.textContent = cStats.alive === 0
+        ? '✈ 空母全滅（航空不可）'
+        : `✈ 空母 ${cStats.alive}/${cStats.total}`;
+    } else {
+      dom.scenarioCarrierPill.classList.add('hidden');
     }
   }
 
@@ -569,24 +1033,13 @@
       dom.btnRotate.disabled = false;
     }
 
-    // 特殊兵装表示切替
-    const isTactical = game.mode === 'tactical';
-    dom.btnWeaponSonar.classList.toggle('hidden', !isTactical);
-    dom.btnWeaponSalvo.classList.toggle('hidden', !isTactical);
-
-    dom.sonarAmmo.textContent = String(game.sonarAmmo);
-    dom.salvoAmmo.textContent = String(game.salvoAmmo);
-    dom.btnWeaponSonar.disabled = game.sonarAmmo <= 0 || game.phase !== 'battle';
-    dom.btnWeaponSalvo.disabled = game.salvoAmmo <= 0 || game.phase !== 'battle';
-
-    dom.btnWeaponNormal.classList.toggle('active', game.selectedWeapon === 'normal');
-    dom.btnWeaponSonar.classList.toggle('active', game.selectedWeapon === 'sonar');
-    dom.btnWeaponSalvo.classList.toggle('active', game.selectedWeapon === 'salvo');
+    renderWeaponRack();
+    renderScenarioBar();
 
     // テレメトリ
     dom.statTurn.textContent = String(game.turnCount);
     dom.statAccuracy.textContent = `${game.getAccuracy()}%`;
-    dom.statDifficulty.textContent = online.active ? '対人戦' : DIFF_INFO[game.difficulty].label;
+    dom.statDifficulty.textContent = online.active ? '対人戦' : DIFF_INFO[game.getEffectiveDifficulty()].label;
 
     // サウンドボタン
     dom.soundIcon.textContent = audio.enabled ? '🔊' : '🔇';
@@ -597,8 +1050,8 @@
     const pAlive = game.getAliveCount(game.playerShips);
     const eAlive = game.getAliveCount(game.enemyShips);
 
-    dom.playerFleetCount.textContent = `残存 ${pAlive}/5 隻`;
-    dom.enemyFleetCount.textContent = `残存 ${eAlive}/5 隻`;
+    dom.playerFleetCount.textContent = `残存 ${pAlive}/${game.playerShips.length} 隻`;
+    dom.enemyFleetCount.textContent = `残存 ${eAlive}/${game.enemyShips.length} 隻`;
     dom.tabPlayerLeft.textContent = String(pAlive);
     dom.tabEnemyLeft.textContent = String(eAlive);
 
@@ -615,10 +1068,9 @@
     } else if (game.phase === 'battle') {
       if (game.turn === 'player') {
         dom.phaseTag.textContent = 'YOUR TURN';
-        if (game.selectedWeapon === 'sonar') {
-          dom.statusMessage.textContent = '📡 ソナー探査：敵海域の探査中心マスを選んでください';
-        } else if (game.selectedWeapon === 'salvo') {
-          dom.statusMessage.textContent = '💥 十字一斉射撃：敵海域の着弾中心マスを選んでください';
+        const selDef = game.getWeaponDef(game.selectedWeapon);
+        if (selDef && selDef.kind !== 'normal') {
+          dom.statusMessage.textContent = `${selDef.icon} ${selDef.name}：敵海域の目標中心マスを選んでください`;
         } else {
           dom.statusMessage.textContent = 'あなたの番です！敵海域のマスを選んで砲撃してください';
         }
@@ -944,6 +1396,7 @@
       } else if (e.key === 'Escape') {
         dom.manualModal.classList.add('hidden');
         dom.settingsModal.classList.add('hidden');
+        dom.scenarioModal.classList.add('hidden');
       }
     });
 
@@ -982,19 +1435,38 @@
       if (!game.startBattle()) return;
       audio.playSonar();
       setMobileView('enemy');
-      setLog(`作戦開始！難易度「${DIFF_INFO[game.difficulty].label}」の敵艦隊を撃破せよ！`);
+      const title = game.activeScenario
+        ? `【${game.activeScenario.title}】作戦開始！敵艦隊を撃破せよ！`
+        : `作戦開始！難易度「${DIFF_INFO[game.difficulty].label}」の敵艦隊を撃破せよ！`;
+      setLog(title);
       showToast('⚔ 作戦開始！敵海域を砲撃せよ', false);
       renderAll();
     });
 
-    // 兵装切替
-    [dom.btnWeaponNormal, dom.btnWeaponSonar, dom.btnWeaponSalvo].forEach(btn => {
-      btn.addEventListener('click', () => {
-        if (btn.disabled) return;
-        game.selectedWeapon = btn.dataset.weapon;
-        renderControls();
-        renderStatus();
-      });
+    // シナリオモーダル＆バー操作
+    dom.btnScenario.addEventListener('click', openScenarioModal);
+    dom.btnSwitchScenario.addEventListener('click', openScenarioModal);
+    dom.btnExitScenario.addEventListener('click', exitScenarioMode);
+    dom.btnCloseScenario.addEventListener('click', () => {
+      dom.scenarioModal.classList.add('hidden');
+    });
+    dom.scenarioModal.addEventListener('click', e => {
+      if (e.target === dom.scenarioModal) {
+        dom.scenarioModal.classList.add('hidden');
+      }
+    });
+    dom.btnScenarioBack.addEventListener('click', () => {
+      dom.scenarioBriefView.classList.add('hidden');
+      dom.scenarioListView.classList.remove('hidden');
+    });
+    dom.btnScenarioLaunch.addEventListener('click', () => {
+      if (viewingScenario) launchScenario(viewingScenario);
+    });
+    dom.btnNextScenario.addEventListener('click', () => {
+      if (game.activeScenario && window.NavalScenarios) {
+        const nextSc = window.NavalScenarios.getNext(game.activeScenario.id);
+        if (nextSc) launchScenario(nextSc);
+      }
     });
 
     // モバイルタブ切替
@@ -1073,6 +1545,10 @@
       showOnlineError('');
       dom.btnCreateRoom.disabled = true;
       try {
+        if (game.activeScenario) {
+          game.clearScenario();
+          applyScenarioTheme();
+        }
         const res = await online.createRoom(onlineCreateMode);
         if (!res.ok) {
           showOnlineError(res.error || '部屋の作成に失敗しました。');
@@ -1098,6 +1574,10 @@
       const code = dom.inputRoomCode.value.trim();
       dom.btnJoinRoom.disabled = true;
       try {
+        if (game.activeScenario) {
+          game.clearScenario();
+          applyScenarioTheme();
+        }
         const res = await online.joinRoom(code);
         if (!res.ok) {
           showOnlineError(res.error || '部屋への参加に失敗しました。');
@@ -1208,7 +1688,9 @@
       }
       const repoVal = dom.inputUpdateRepo.value.trim();
       if (repoVal) updater.setRepo(repoVal);
+      game.activeScenario = null;
       game.setConfig({ difficulty: pendingDifficulty, mode: pendingMode });
+      applyScenarioTheme();
       savePrefs();
       dom.settingsModal.classList.add('hidden');
       selectedShipId = game.playerShips[0].id;
@@ -1232,6 +1714,7 @@
 
   // 初期化
   loadPrefs();
+  loadScenarioProgress();
   game.reset();
   dom.headerVersion.textContent = `v${updater.currentVersion}`;
   dom.settingsVersion.textContent = `現在 v${updater.currentVersion}`;

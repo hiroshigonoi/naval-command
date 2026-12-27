@@ -520,6 +520,99 @@
         osc.stop(now + i * 0.16 + 0.32);
       });
     }
+
+    /**
+     * 航空機通過音（プロペラ機 / 現代ジェット機）
+     */
+    playAircraftFlyby(style = 'prop') {
+      const ctx = this._ensureContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+
+      if (style === 'jet') {
+        const dur = 1.05;
+        const src = ctx.createBufferSource();
+        src.buffer = this._noiseBuffer(ctx, dur);
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.Q.value = 1.8;
+        filter.frequency.setValueAtTime(320, now);
+        filter.frequency.exponentialRampToValueAtTime(1650, now + 0.42);
+        filter.frequency.exponentialRampToValueAtTime(240, now + dur);
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.01, now);
+        gain.gain.linearRampToValueAtTime(0.22, now + 0.38);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        src.start(now);
+        src.stop(now + dur + 0.04);
+      } else {
+        const dur = 1.15;
+        const osc = ctx.createOscillator();
+        const lfo = ctx.createOscillator();
+        const lfoGain = ctx.createGain();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(118, now);
+        osc.frequency.linearRampToValueAtTime(98, now + 0.55);
+        osc.frequency.linearRampToValueAtTime(76, now + dur);
+
+        lfo.type = 'sine';
+        lfo.frequency.setValueAtTime(19, now);
+        lfoGain.gain.setValueAtTime(14, now);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(380, now);
+        filter.frequency.linearRampToValueAtTime(640, now + 0.48);
+        filter.frequency.linearRampToValueAtTime(220, now + dur);
+
+        gain.gain.setValueAtTime(0.01, now);
+        gain.gain.linearRampToValueAtTime(0.14, now + 0.42);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+        lfo.connect(lfoGain);
+        lfoGain.connect(osc.frequency);
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+
+        lfo.start(now);
+        osc.start(now);
+        lfo.stop(now + dur + 0.04);
+        osc.stop(now + dur + 0.04);
+      }
+    }
+
+    /**
+     * 航空爆弾の投下・連続着弾音
+     */
+    playBombDrop(count = 2) {
+      const ctx = this._ensureContext();
+      if (!ctx) return;
+      const n = Math.max(1, Math.min(4, count));
+      const base = ctx.currentTime;
+      for (let i = 0; i < n; i++) {
+        const t = base + i * 0.16;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(720, t);
+        osc.frequency.exponentialRampToValueAtTime(110, t + 0.2);
+        gain.gain.setValueAtTime(0.08, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.21);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.22);
+      }
+    }
   }
 
   global.NavalAudio = NavalAudio;

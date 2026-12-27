@@ -1626,6 +1626,11 @@ html, body {
     grid-column: 1 / -1;
   }
 
+  /* 兵装が4つ（現代イージス戦）のときは美しい 2×2 グリッドにする */
+  .weapon-rack:has(.weapon-btn:nth-child(4)) .weapon-btn:first-child {
+    grid-column: auto;
+  }
+
   .telemetry-bar {
     justify-content: space-between;
   }
@@ -1645,5 +1650,493 @@ html, body {
   .pip {
     width: 6px;
     height: 5px;
+  }
+}
+
+/* ==========================================================================
+   歴史海戦シナリオモード＆艦載機飛行アニメーション
+   ========================================================================== */
+.icon-btn.scenario-btn {
+  border-color: rgba(255, 184, 0, 0.5);
+  color: #ffe299;
+}
+
+.icon-btn.scenario-btn:hover {
+  background: rgba(255, 184, 0, 0.16);
+  border-color: var(--amber);
+}
+
+/* 時代別テーマの微細な色調変化 */
+body.theme-tsushima {
+  background: radial-gradient(circle at 50% 0%, #1d2a34 0%, #060b10 72%);
+}
+body.theme-atlantic {
+  background: radial-gradient(circle at 50% 0%, #12263a 0%, #030a12 72%);
+}
+body.theme-midway {
+  background: radial-gradient(circle at 50% 0%, #0d2c3f 0%, #030b14 72%);
+}
+body.theme-aegis {
+  background: radial-gradient(circle at 50% 0%, #082936 0%, #020810 72%);
+}
+
+/* シナリオ作戦バー */
+.scenario-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: linear-gradient(90deg, rgba(255, 184, 0, 0.12) 0%, rgba(7, 21, 34, 0.9) 100%);
+  border: 1px solid rgba(255, 184, 0, 0.45);
+  border-radius: var(--radius-sm);
+  padding: 7px 12px;
+}
+
+.scenario-bar-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.scenario-pill {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--amber);
+  color: #1f1400;
+  white-space: nowrap;
+}
+
+.scenario-bar-title {
+  font-size: 0.9rem;
+  color: #fff2cc;
+  white-space: nowrap;
+}
+
+.carrier-status-pill {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: rgba(0, 212, 255, 0.16);
+  border: 1px solid rgba(0, 212, 255, 0.5);
+  color: #b4f0ff;
+  white-space: nowrap;
+}
+
+.carrier-status-pill.lost {
+  background: rgba(255, 59, 78, 0.25);
+  border-color: var(--danger);
+  color: #ffb0b8;
+}
+
+.scenario-bar-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* シナリオ選択モーダル */
+.scenario-card {
+  max-width: 600px;
+  max-height: 88dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.scenario-body {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.scenario-lead {
+  margin: 0 0 12px;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.scenario-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.scenario-item {
+  width: 100%;
+  text-align: left;
+  background: rgba(4, 16, 26, 0.88);
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  padding: 12px 14px;
+  color: var(--text-main);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.15s, background 0.15s, transform 0.1s;
+}
+
+.scenario-item:hover {
+  background: rgba(16, 44, 66, 0.92);
+  border-color: var(--amber);
+}
+
+.scenario-item:active {
+  transform: scale(0.99);
+}
+
+.scenario-item.cleared {
+  border-color: rgba(0, 240, 160, 0.5);
+}
+
+.scenario-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.scenario-item-meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.scenario-era {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--cyan);
+}
+
+.clear-badge {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--sonar-green);
+  background: rgba(0, 240, 160, 0.14);
+  border: 1px solid rgba(0, 240, 160, 0.45);
+  border-radius: 99px;
+  padding: 1px 8px;
+  white-space: nowrap;
+}
+
+.scenario-item-title {
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: #fff;
+}
+
+.scenario-item-title small {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--amber);
+  margin-left: 6px;
+}
+
+.scenario-item-desc {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.scenario-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.scenario-tag {
+  font-size: 0.7rem;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: rgba(0, 212, 255, 0.12);
+  border: 1px solid rgba(0, 212, 255, 0.28);
+  color: #b7ecff;
+}
+
+/* ブリーフィング画面 */
+.brief-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.brief-era {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--cyan);
+}
+
+.brief-title {
+  margin: 0;
+  font-size: 1.3rem;
+  color: #fff;
+}
+
+.brief-sub {
+  margin: 2px 0 10px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--amber);
+}
+
+.brief-text {
+  margin: 0 0 12px;
+  font-size: 0.85rem;
+  line-height: 1.6;
+  color: var(--text-main);
+  background: rgba(4, 16, 26, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.brief-section {
+  margin-bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.brief-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.brief-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.brief-chip {
+  font-size: 0.76rem;
+  background: rgba(27, 62, 87, 0.65);
+  border: 1px solid rgba(98, 182, 230, 0.45);
+  border-radius: 5px;
+  padding: 3px 8px;
+  color: #e4f6ff;
+}
+
+.brief-chip.carrier {
+  border-color: var(--amber);
+  background: rgba(255, 184, 0, 0.14);
+  color: #ffe8a6;
+}
+
+.brief-weapons {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.brief-weapon-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  background: rgba(4, 16, 26, 0.75);
+  border: 1px solid rgba(0, 240, 160, 0.18);
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+
+.brief-note {
+  background: rgba(255, 59, 78, 0.14);
+  border: 1px solid rgba(255, 59, 78, 0.48);
+  color: #ffb8c0;
+  font-size: 0.8rem;
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin-bottom: 12px;
+}
+
+.brief-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr;
+  gap: 8px;
+}
+
+/* 兵装ボタンの状態（航空機／魚雷／クールダウン／空母喪失） */
+.weapon-btn.active[data-kind="air_recon"] {
+  background: rgba(0, 212, 255, 0.18);
+  border-color: var(--cyan);
+}
+
+.weapon-btn.active[data-kind="air_strike"] {
+  background: rgba(255, 120, 40, 0.22);
+  border-color: #ff8c3a;
+}
+
+.weapon-btn.active[data-kind="line3"],
+.weapon-btn.active[data-kind="line5"] {
+  background: rgba(255, 184, 0, 0.18);
+  border-color: var(--amber);
+}
+
+.weapon-btn.locked-carrier {
+  border-color: rgba(255, 59, 78, 0.55);
+  background: rgba(74, 24, 34, 0.45);
+  opacity: 0.72;
+}
+
+.weapon-btn.locked-carrier .weapon-info small {
+  color: #ff9ba5;
+  font-weight: 700;
+}
+
+.weapon-btn.cooldown-wait .weapon-info small {
+  color: var(--amber);
+}
+
+/* 艦隊リストの空母マーク */
+.roster-item.is-carrier {
+  border-color: rgba(255, 184, 0, 0.35);
+}
+
+/* 盤面上空を飛ぶ艦載機アニメーション層 */
+.airstrike-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.air-squadron {
+  position: absolute;
+  left: -140px;
+  top: 72%;
+  width: 132px;
+  height: 112px;
+  filter: drop-shadow(0 12px 6px rgba(0, 0, 0, 0.65));
+  animation: airFlyby 1.15s cubic-bezier(0.28, 0.45, 0.68, 0.55) forwards;
+  will-change: transform, opacity;
+}
+
+.air-squadron.enemy-flight {
+  animation-name: airFlybyEnemy;
+}
+
+.air-squadron.recon-flight {
+  width: 82px;
+  height: 70px;
+  animation-duration: 1.0s;
+}
+
+.air-squadron svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+@keyframes airFlyby {
+  0% {
+    transform: translate(-10px, 60px) rotate(-32deg) scale(0.95);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(calc(var(--fly-w, 420px) * 0.52), calc(var(--fly-h, 420px) * -0.45)) rotate(-32deg) scale(1.08);
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(var(--fly-w, 420px) + 170px), calc(var(--fly-h, 420px) * -0.95)) rotate(-32deg) scale(0.92);
+    opacity: 0;
+  }
+}
+
+@keyframes airFlybyEnemy {
+  0% {
+    transform: translate(calc(var(--fly-w, 420px) + 150px), calc(var(--fly-h, 420px) * -0.82)) rotate(148deg) scale(0.95);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(calc(var(--fly-w, 420px) * 0.48), calc(var(--fly-h, 420px) * -0.35)) rotate(148deg) scale(1.08);
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-120px, 80px) rotate(148deg) scale(0.92);
+    opacity: 0;
+  }
+}
+
+/* 投弾・索敵フラッシュ演出 */
+.air-flash {
+  position: absolute;
+  width: 24%;
+  height: 24%;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) scale(0.2);
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 240, 180, 0.95) 0%, rgba(255, 110, 30, 0.72) 45%, rgba(255, 59, 78, 0) 75%);
+  animation: airBoom 0.55s ease-out forwards;
+}
+
+.air-flash.recon-ping {
+  width: 34%;
+  height: 34%;
+  border: 2px solid var(--cyan);
+  background: radial-gradient(circle, rgba(0, 212, 255, 0.35) 0%, rgba(0, 212, 255, 0) 70%);
+  animation: reconSweep 0.65s ease-out forwards;
+}
+
+@keyframes airBoom {
+  0% { transform: translate(-50%, -50%) scale(0.25); opacity: 1; }
+  55% { transform: translate(-50%, -50%) scale(1.15); opacity: 0.95; }
+  100% { transform: translate(-50%, -50%) scale(1.5); opacity: 0; }
+}
+
+@keyframes reconSweep {
+  0% { transform: translate(-50%, -50%) scale(0.2); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1.35); opacity: 0; }
+}
+
+/* 偵察機で取得したソナーバッジの色分け */
+.sonar-badge.air {
+  background: rgba(0, 212, 255, 0.9);
+  color: #02141c;
+}
+
+/* リザルト画面：次シナリオボタン表示時の調整 */
+.result-actions.has-next {
+  grid-template-columns: 1fr 1fr;
+}
+.result-actions.has-next #btnInspectBoard {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 860px) {
+  .scenario-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .scenario-bar-actions {
+    justify-content: flex-end;
+  }
+  .brief-actions {
+    grid-template-columns: 1fr;
   }
 }

@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>NAVAL COMMAND — 戦術ソナー海戦</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="css/style.css?v=10">
+  <link rel="stylesheet" href="css/style.css?v=13">
 </head>
 <body>
   <div class="crt-overlay" aria-hidden="true"></div>
@@ -19,7 +19,7 @@
       <div class="brand">
         <div class="radar-dot" aria-hidden="true"></div>
         <div class="brand-text">
-          <h1 class="brand-title">NAVAL COMMAND <span class="app-ver" id="headerVersion">v1.3.1</span></h1>
+          <h1 class="brand-title">NAVAL COMMAND <span class="app-ver" id="headerVersion">v1.4.0</span></h1>
           <span class="brand-sub">TACTICAL SONAR BATTLESHIP</span>
         </div>
       </div>
@@ -30,6 +30,10 @@
       </div>
 
       <div class="top-actions">
+        <button type="button" class="icon-btn scenario-btn" id="btnScenario" title="歴史海戦シナリオモード" aria-label="シナリオ">
+          <span class="btn-icon">⚓</span>
+          <span class="btn-label">シナリオ</span>
+        </button>
         <button type="button" class="icon-btn online-btn" id="btnOnline" title="オンライン2人対戦" aria-label="オンライン対戦">
           <span class="btn-icon">🌐</span>
           <span class="btn-label">対戦</span>
@@ -78,6 +82,19 @@
       </div>
     </div>
 
+    <!-- 歴史海戦シナリオ作戦バー -->
+    <div class="scenario-bar hidden" id="scenarioBar" role="region" aria-label="シナリオ作戦情報">
+      <div class="scenario-bar-info">
+        <span class="scenario-pill" id="scenarioBarCode">STAGE 01</span>
+        <strong class="scenario-bar-title" id="scenarioBarTitle">日本海大海戦（1905年）</strong>
+        <span class="carrier-status-pill hidden" id="scenarioCarrierPill">✈ 空母 3/3</span>
+      </div>
+      <div class="scenario-bar-actions">
+        <button type="button" class="cmd-btn small-btn" id="btnSwitchScenario">⚓ 海戦変更</button>
+        <button type="button" class="cmd-btn small-btn danger-outline" id="btnExitScenario">フリー戦へ</button>
+      </div>
+    </div>
+
     <!-- モバイル・縦画面用ボード切替タブ -->
     <nav class="mobile-tabs" id="mobileTabs" aria-label="海域表示切替">
       <button type="button" class="mobile-tab active" id="tabEnemy" data-board="enemy">
@@ -102,6 +119,7 @@
 
         <div class="grid-frame">
           <div class="board-grid" id="playerGrid" role="grid" aria-label="自軍海域グリッド"></div>
+          <div class="airstrike-layer" id="playerAirLayer" aria-hidden="true"></div>
         </div>
 
         <!-- 艦隊ステータスリスト（自軍） -->
@@ -121,6 +139,7 @@
         <div class="grid-frame radar-frame">
           <div class="radar-sweep" aria-hidden="true"></div>
           <div class="board-grid" id="enemyGrid" role="grid" aria-label="敵海域グリッド"></div>
+          <div class="airstrike-layer" id="enemyAirLayer" aria-hidden="true"></div>
         </div>
 
         <!-- 艦隊ステータスリスト（敵軍） -->
@@ -292,6 +311,17 @@
             <li>ブラウザ（<code>battleship.aizu-webplan.com</code>）から参加する相手とも対戦できます。</li>
           </ul>
         </section>
+
+        <section class="manual-section">
+          <h4>7. 歴史海戦シナリオ＆艦載機ルール</h4>
+          <ul class="manual-list">
+            <li>右上の<strong>⚓ シナリオ</strong>から、時代別の4海戦（日本海大海戦／ビスマルク追撃戦／ミッドウェイ海戦／現代イージス艦隊戦）に挑戦できます。</li>
+            <li><strong>🛩 艦上偵察機（空母必須）</strong>：指定した<strong>3×3範囲内の敵艦マス数</strong>を報告します。ターン消費なし・数ターン後に再出撃可能です。</li>
+            <li><strong>✈ 艦載爆撃機・ステルス機（空母必須）</strong>：指定した<strong>3×3範囲内の未攻撃マスからランダムに2〜3マス</strong>へ投弾します（広域だが散らばるため、トドメは主砲単発が確実です）。数ターンごとに再出撃できます。</li>
+            <li><strong>⚠ 空母喪失ルール</strong>：自軍の空母（<code>✈</code>マーク付きの艦）がすべて撃沈されると、以降のターンは<strong>艦載機・偵察機が発艦不能（ロック）</strong>になります。</li>
+            <li>ミッドウェイ海戦・現代イージス艦隊戦では、敵空母が生存している間、敵も定期的に航空爆撃を仕掛けてきます。</li>
+          </ul>
+        </section>
       </div>
       <div class="modal-footer">
         <button type="button" class="cmd-btn primary full" id="btnManualOk">了解（閉じる）</button>
@@ -342,6 +372,46 @@
     </div>
   </div>
 
+  <!-- 歴史海戦シナリオ選択モーダル -->
+  <div class="modal-backdrop hidden" id="scenarioModal" role="dialog" aria-modal="true" aria-labelledby="scenarioTitle">
+    <div class="modal-card scenario-card">
+      <div class="modal-header">
+        <h3 id="scenarioTitle">⚓ 歴史海戦シナリオモード</h3>
+        <button type="button" class="close-btn" id="btnCloseScenario" aria-label="閉じる">✕</button>
+      </div>
+      <div class="modal-body scenario-body">
+        <div id="scenarioListView">
+          <p class="scenario-lead">時代ごとの艦隊編成と特殊兵装で有名海戦を追体験できます。</p>
+          <div class="scenario-grid" id="scenarioList"></div>
+        </div>
+        <div id="scenarioBriefView" class="hidden">
+          <div class="brief-head">
+            <span class="scenario-pill" id="briefCode">STAGE 01</span>
+            <span class="brief-era" id="briefEra">1905年</span>
+          </div>
+          <h4 class="brief-title" id="briefTitle">日本海大海戦</h4>
+          <p class="brief-sub" id="briefSubtitle">艦砲決戦・丁字戦法</p>
+          <p class="brief-text" id="briefText"></p>
+          <div class="brief-section">
+            <span class="brief-label">自軍艦隊</span>
+            <div class="brief-chips" id="briefFleet"></div>
+          </div>
+          <div class="brief-section">
+            <span class="brief-label">使用可能兵装</span>
+            <div class="brief-weapons" id="briefWeapons"></div>
+          </div>
+          <div class="brief-note hidden" id="briefCarrierNote">
+            ⚠ 空母がすべて撃沈されると、偵察機・艦載機は発艦不能になります。
+          </div>
+          <div class="brief-actions">
+            <button type="button" class="cmd-btn" id="btnScenarioBack">← 一覧へ戻る</button>
+            <button type="button" class="cmd-btn primary" id="btnScenarioLaunch">⚔ この海戦に出撃</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- 設定モーダル -->
   <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
     <div class="modal-card">
@@ -380,7 +450,7 @@
         <div class="setting-block update-setting-block">
           <div class="update-setting-head">
             <label class="setting-label" for="inputUpdateRepo">アップデート確認（GitHub Releases）</label>
-            <span class="ver-pill" id="settingsVersion">現在 v1.3.1</span>
+            <span class="ver-pill" id="settingsVersion">現在 v1.4.0</span>
           </div>
           <div class="update-repo-row">
             <input type="text" class="repo-input" id="inputUpdateRepo" placeholder="owner/repo" autocomplete="off" spellcheck="false">
@@ -419,6 +489,7 @@
 
       <div class="modal-footer result-actions">
         <button type="button" class="cmd-btn" id="btnInspectBoard">海域を確認</button>
+        <button type="button" class="cmd-btn primary hidden" id="btnNextScenario">➡ 次の海戦へ進む</button>
         <button type="button" class="cmd-btn primary" id="btnPlayAgain">⚔ もう一度出撃</button>
       </div>
     </div>
@@ -427,11 +498,12 @@
   <!-- トースト通知（撃沈アラートなど） -->
   <div class="toast-banner hidden" id="toastBanner" role="alert"></div>
 
-  <script src="js/audio.js?v=11"></script>
-  <script src="js/ai.js?v=10"></script>
-  <script src="js/game.js?v=10"></script>
-  <script src="js/updater.js?v=11"></script>
-  <script src="js/online.js?v=10"></script>
-  <script src="js/ui.js?v=10"></script>
+  <script src="js/audio.js?v=12"></script>
+  <script src="js/ai.js?v=12"></script>
+  <script src="js/scenarios.js?v=12"></script>
+  <script src="js/game.js?v=12"></script>
+  <script src="js/updater.js?v=12"></script>
+  <script src="js/online.js?v=12"></script>
+  <script src="js/ui.js?v=12"></script>
 </body>
 </html>
