@@ -1,0 +1,6 @@
+node_modules/
+android/
+assets/icon.png
+*.apk
+.DS_Store
+Thumbs.db

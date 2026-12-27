@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#040c14">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>NAVAL COMMAND — 戦術ソナー海戦</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="css/style.css?v=5">
+</head>
+<body>
+  <div class="crt-overlay" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- ヘッダーバー -->
+    <header class="top-bar">
+      <div class="brand">
+        <div class="radar-dot" aria-hidden="true"></div>
+        <div class="brand-text">
+          <h1 class="brand-title">NAVAL COMMAND <span class="app-ver" id="headerVersion">v1.1.0</span></h1>
+          <span class="brand-sub">TACTICAL SONAR BATTLESHIP</span>
+        </div>
+      </div>
+
+      <div class="status-banner" id="statusBanner" role="status" aria-live="polite">
+        <span class="status-tag" id="phaseTag">DEPLOYMENT</span>
+        <span class="status-msg" id="statusMessage">艦隊を配置して出撃準備を完了してください</span>
+      </div>
+
+      <div class="top-actions">
+        <button type="button" class="icon-btn" id="btnManual" title="操作マニュアル・遊び方" aria-label="遊び方">
+          <span class="btn-icon">❓</span>
+          <span class="btn-label">遊び方</span>
+        </button>
+        <button type="button" class="icon-btn" id="btnSettings" title="設定・ルール切替" aria-label="設定">
+          <span class="btn-icon">⚙</span>
+          <span class="btn-label">設定</span>
+        </button>
+        <button type="button" class="icon-btn" id="btnSound" title="効果音 ON/OFF" aria-label="効果音切替">
+          <span class="btn-icon" id="soundIcon">🔊</span>
+          <span class="btn-label" id="soundLabel">音声ON</span>
+        </button>
+        <button type="button" class="icon-btn danger" id="btnNewGame" title="新しい作戦を開始" aria-label="新規作戦">
+          <span class="btn-icon">↺</span>
+          <span class="btn-label">新規</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- バージョンアップ案内バナー（新バージョン検知時のみ表示） -->
+    <div class="update-banner hidden" id="updateBanner" role="region" aria-label="アップデート案内">
+      <div class="update-banner-main">
+        <span class="update-badge">UPDATE</span>
+        <span class="update-text" id="updateBannerText">新しいバージョンが公開されています</span>
+      </div>
+      <div class="update-banner-actions">
+        <a class="update-dl-btn" id="btnUpdateDownload" href="#" target="_blank" rel="noopener noreferrer">⬇ APKダウンロード</a>
+        <button type="button" class="update-close-btn" id="btnDismissUpdate" aria-label="案内を閉じる">✕</button>
+      </div>
+    </div>
+
+    <!-- モバイル・縦画面用ボード切替タブ -->
+    <nav class="mobile-tabs" id="mobileTabs" aria-label="海域表示切替">
+      <button type="button" class="mobile-tab active" id="tabEnemy" data-board="enemy">
+        🎯 敵海域 <span class="tab-badge" id="tabEnemyLeft">5</span>
+      </button>
+      <button type="button" class="mobile-tab" id="tabPlayer" data-board="player">
+        🛡 自軍海域 <span class="tab-badge" id="tabPlayerLeft">5</span>
+      </button>
+    </nav>
+
+    <!-- メイン戦術モニター領域 -->
+    <main class="battle-arena" id="battleArena" data-mobile-view="player">
+      <!-- 自軍海域パネル -->
+      <section class="board-panel" id="playerPanel" aria-label="自軍海域">
+        <div class="panel-header">
+          <div class="panel-title">
+            <span class="indicator friendly"></span>
+            <h2>自軍海域 <small>FRIENDLY SECTOR</small></h2>
+          </div>
+          <div class="panel-meta" id="playerFleetCount">残存 5/5 隻</div>
+        </div>
+
+        <div class="grid-frame">
+          <div class="board-grid" id="playerGrid" role="grid" aria-label="自軍海域グリッド"></div>
+        </div>
+
+        <!-- 艦隊ステータスリスト（自軍） -->
+        <div class="fleet-roster" id="playerRoster" aria-label="自軍艦隊状況"></div>
+      </section>
+
+      <!-- 敵海域パネル -->
+      <section class="board-panel enemy-panel" id="enemyPanel" aria-label="敵海域">
+        <div class="panel-header">
+          <div class="panel-title">
+            <span class="indicator hostile"></span>
+            <h2>敵海域 <small>HOSTILE RADAR</small></h2>
+          </div>
+          <div class="panel-meta" id="enemyFleetCount">残存 5/5 隻</div>
+        </div>
+
+        <div class="grid-frame radar-frame">
+          <div class="radar-sweep" aria-hidden="true"></div>
+          <div class="board-grid" id="enemyGrid" role="grid" aria-label="敵海域グリッド"></div>
+        </div>
+
+        <!-- 艦隊ステータスリスト（敵軍） -->
+        <div class="fleet-roster" id="enemyRoster" aria-label="敵艦隊状況"></div>
+      </section>
+    </main>
+
+    <!-- 下部コマンドデッキ -->
+    <footer class="command-deck">
+      <!-- 配置フェーズ用コントロール -->
+      <div class="deck-group" id="deployControls">
+        <div class="ship-selector" id="shipSelector" role="radiogroup" aria-label="配置する艦船を選択"></div>
+        <div class="deploy-actions">
+          <button type="button" class="cmd-btn" id="btnRotate">
+            ↻ 回転 (<span id="orientationText">横</span>) <kbd>R</kbd>
+          </button>
+          <button type="button" class="cmd-btn" id="btnAutoPlace">
+            🎲 自動配置
+          </button>
+          <button type="button" class="cmd-btn" id="btnClearPlace">
+            ✕ クリア
+          </button>
+          <button type="button" class="cmd-btn primary" id="btnStartBattle" disabled>
+            ⚔ 作戦開始
+          </button>
+        </div>
+      </div>
+
+      <!-- 戦闘フェーズ用コントロール -->
+      <div class="deck-group hidden" id="battleControls">
+        <div class="weapon-rack" id="weaponRack">
+          <button type="button" class="weapon-btn active" id="btnWeaponNormal" data-weapon="normal">
+            <span class="weapon-icon">🎯</span>
+            <span class="weapon-info">
+              <strong>主砲単発</strong>
+              <small>通常砲撃</small>
+            </span>
+          </button>
+          <button type="button" class="weapon-btn tactical-only" id="btnWeaponSonar" data-weapon="sonar">
+            <span class="weapon-icon">📡</span>
+            <span class="weapon-info">
+              <strong>ソナー探査</strong>
+              <small>3×3 敵反応数 (<span id="sonarAmmo">1</span>)</small>
+            </span>
+          </button>
+          <button type="button" class="weapon-btn tactical-only" id="btnWeaponSalvo" data-weapon="salvo">
+            <span class="weapon-icon">💥</span>
+            <span class="weapon-info">
+              <strong>十字一斉射撃</strong>
+              <small>5マス同時砲撃 (<span id="salvoAmmo">1</span>)</small>
+            </span>
+          </button>
+        </div>
+
+        <div class="telemetry-bar">
+          <div class="stat-pill">
+            <span class="stat-label">TURN</span>
+            <span class="stat-val" id="statTurn">1</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">命中率</span>
+            <span class="stat-val" id="statAccuracy">0%</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">AI</span>
+            <span class="stat-val" id="statDifficulty">標準</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 戦術ログティッカー -->
+      <div class="battle-log" id="battleLog" aria-live="polite">
+        <span class="log-prefix">[LOG]</span>
+        <span class="log-text" id="logText">システム起動完了。艦隊を配置してください。</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- 操作マニュアルモーダル -->
+  <div class="modal-backdrop hidden" id="manualModal" role="dialog" aria-modal="true" aria-labelledby="manualTitle">
+    <div class="modal-card manual-card">
+      <div class="modal-header">
+        <h3 id="manualTitle">📖 操作マニュアル・遊び方</h3>
+        <button type="button" class="close-btn" id="btnCloseManual" aria-label="閉じる">✕</button>
+      </div>
+      <div class="modal-body manual-body">
+        <section class="manual-section">
+          <h4>1. ゲームの目的と艦隊編成</h4>
+          <p>10×10の海域に隠れた<strong>敵艦隊（全5隻・合計17マス）</strong>を、自軍より先にすべて撃沈すれば勝利です。</p>
+          <div class="manual-ships">
+            <span>空母 (5マス)</span>
+            <span>戦艦 (4マス)</span>
+            <span>巡洋艦 (3マス)</span>
+            <span>潜水艦 (3マス)</span>
+            <span>駆逐艦 (2マス)</span>
+          </div>
+        </section>
+
+        <section class="manual-section">
+          <h4>2. 艦隊配置の操作方法</h4>
+          <ul class="manual-list">
+            <li>下部の艦船ボタンを選び、<strong>自軍海域のマスをタップ/クリック</strong>して配置します。</li>
+            <li><strong>↻ 回転</strong>ボタン（PCは <kbd>R</kbd> キー）で横置き・縦置きを切り替えられます。</li>
+            <li>すぐに遊びたいときは<strong>🎲 自動配置</strong>を押せば一瞬で配置完了します。</li>
+            <li>全5隻を置いたら<strong>⚔ 作戦開始</strong>で出撃します。</li>
+          </ul>
+        </section>
+
+        <section class="manual-section">
+          <h4>3. 戦闘と特殊兵装（タクティカルモード）</h4>
+          <ul class="manual-list">
+            <li><strong>🎯 主砲単発</strong>：敵海域のマスを1つ選んで砲撃します（基本攻撃）。</li>
+            <li><strong>📡 ソナー探査（1戦1回）</strong>：指定したマスを中心とする<strong>3×3範囲内の敵艦マス数</strong>を探知します。<strong>ターンを消費せず</strong>続けて砲撃できます。</li>
+            <li><strong>💥 十字一斉射撃（1戦1回）</strong>：指定したマス＋上下左右の<strong>最大5マスへ同時砲撃</strong>します。</li>
+          </ul>
+          <p class="manual-note">※スマホ・縦画面では上部の「🎯 敵海域」「🛡 自軍海域」タブで盤面を切り替えられます。</p>
+        </section>
+
+        <section class="manual-section">
+          <h4>4. マス目・アイコンの見方</h4>
+          <div class="legend-grid">
+            <div class="legend-item">
+              <span class="legend-swatch cell ship"></span>
+              <span>自軍の艦船</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-swatch cell miss"></span>
+              <span>外れ（水柱）</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-swatch cell hit"></span>
+              <span>命中（損害）</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-swatch cell sunk"></span>
+              <span>撃沈済み</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-swatch cell miss last-shot"></span>
+              <span>敵の直近着弾</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-swatch cell"><span class="sonar-badge">3</span></span>
+              <span>ソナー反応数</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="manual-section">
+          <h4>5. 設定・AI難易度・アップデート</h4>
+          <ul class="manual-list">
+            <li>右上の<strong>⚙ 設定</strong>から、AIの強さ（訓練 / 標準 / 精鋭）やゲームモード（タクティカル / クラシック）を切り替えられます。</li>
+            <li>右上の<strong>🔊 音声</strong>で効果音のON/OFFを切り替えられます。</li>
+            <li>新しいバージョンが公開されると画面上部に<strong>UPDATE案内</strong>が表示されます（設定画面の「🔄 確認」からも手動チェック可能です）。</li>
+          </ul>
+        </section>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="cmd-btn primary full" id="btnManualOk">了解（閉じる）</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 設定モーダル -->
+  <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="settingsTitle">⚙ 作戦設定</h3>
+        <button type="button" class="close-btn" id="btnCloseSettings" aria-label="閉じる">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="setting-block">
+          <label class="setting-label">敵AIの強さ</label>
+          <div class="segmented" id="difficultyGroup">
+            <button type="button" class="seg-btn" data-diff="easy">訓練<small>Easy</small></button>
+            <button type="button" class="seg-btn active" data-diff="normal">標準<small>Normal</small></button>
+            <button type="button" class="seg-btn" data-diff="hard">精鋭<small>Hard</small></button>
+          </div>
+          <p class="setting-desc" id="difficultyDesc">命中後に周囲4方向を探索して撃沈を狙う標準AIです。</p>
+        </div>
+
+        <div class="setting-block">
+          <label class="setting-label">ゲームモード</label>
+          <div class="segmented" id="modeGroup">
+            <button type="button" class="seg-btn active" data-mode="tactical">タクティカル<small>特殊兵装あり</small></button>
+            <button type="button" class="seg-btn" data-mode="classic">クラシック<small>通常砲撃のみ</small></button>
+          </div>
+          <p class="setting-desc" id="modeDesc">1戦につき各1回「ソナー探査(3×3)」と「十字一斉射撃(5マス)」が使えます。</p>
+        </div>
+
+        <div class="setting-block update-setting-block">
+          <div class="update-setting-head">
+            <label class="setting-label" for="inputUpdateRepo">アップデート確認（GitHub Releases）</label>
+            <span class="ver-pill" id="settingsVersion">現在 v1.1.0</span>
+          </div>
+          <div class="update-repo-row">
+            <input type="text" class="repo-input" id="inputUpdateRepo" placeholder="owner/repo" autocomplete="off" spellcheck="false">
+            <button type="button" class="cmd-btn small-btn" id="btnCheckUpdate">🔄 確認</button>
+          </div>
+          <p class="setting-desc update-status-text" id="updateCheckStatus">起動時に自動で最新リリースを確認します。</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="cmd-btn primary full" id="btnApplySettings">設定を適用して新規作戦</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 勝敗リザルトモーダル -->
+  <div class="modal-backdrop hidden" id="resultModal" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+    <div class="modal-card result-card">
+      <div class="result-badge" id="resultBadge">MISSION COMPLETE</div>
+      <h3 class="result-title" id="resultTitle">完全勝利！</h3>
+      <p class="result-sub" id="resultSub">敵艦隊をすべて撃沈しました。</p>
+
+      <div class="result-stats">
+        <div class="res-box">
+          <span class="res-label">総ターン数</span>
+          <strong class="res-val" id="resTurns">0</strong>
+        </div>
+        <div class="res-box">
+          <span class="res-label">命中率</span>
+          <strong class="res-val" id="resAccuracy">0%</strong>
+        </div>
+        <div class="res-box">
+          <span class="res-label">自軍残存</span>
+          <strong class="res-val" id="resSurvived">0/5</strong>
+        </div>
+      </div>
+
+      <div class="modal-footer result-actions">
+        <button type="button" class="cmd-btn" id="btnInspectBoard">海域を確認</button>
+        <button type="button" class="cmd-btn primary" id="btnPlayAgain">⚔ もう一度出撃</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知（撃沈アラートなど） -->
+  <div class="toast-banner hidden" id="toastBanner" role="alert"></div>
+
+  <script src="js/audio.js?v=5"></script>
+  <script src="js/ai.js?v=5"></script>
+  <script src="js/game.js?v=5"></script>
+  <script src="js/updater.js?v=5"></script>
+  <script src="js/ui.js?v=5"></script>
+</body>
+</html>

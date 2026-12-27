@@ -1,0 +1,8 @@
+{
+  "appId": "com.jijistudio.navalcommand",
+  "appName": "Naval Command",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#040c14"
+  }
+}

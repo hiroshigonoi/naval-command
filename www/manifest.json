@@ -1,0 +1,10 @@
+{
+  "name": "NAVAL COMMAND — 戦術ソナー海戦",
+  "short_name": "Naval Command",
+  "description": "近代ミリタリー＆ソナー風の本格バトルシップ海戦ゲーム",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#040c14",
+  "theme_color": "#040c14",
+  "orientation": "any"
+}
