@@ -373,6 +373,31 @@
     dom.scenarioModal.classList.remove('hidden');
   }
 
+  function getShipTypeLabel(ship) {
+    if (!ship) return '';
+    if (ship.shipType) return ship.shipType;
+    return window.NavalScenarios ? window.NavalScenarios.getShipType(ship) : '';
+  }
+
+  function getShipTypeClass(ship) {
+    return window.NavalScenarios ? window.NavalScenarios.getShipTypeClass(ship) : 'cruiser';
+  }
+
+  function needsSeparateType(ship) {
+    const t = getShipTypeLabel(ship);
+    if (!t || !ship.name) return false;
+    return ship.name !== t && !ship.name.includes(t);
+  }
+
+  function formatShipLabel(ship) {
+    if (!ship) return '';
+    const t = getShipTypeLabel(ship);
+    if (needsSeparateType(ship)) {
+      return `${t}「${ship.name}」`;
+    }
+    return ship.name;
+  }
+
   function openScenarioBrief(sc) {
     viewingScenario = sc;
     dom.briefCode.textContent = sc.code;
@@ -382,7 +407,14 @@
     dom.briefText.textContent = sc.briefing;
 
     dom.briefFleet.innerHTML = sc.playerFleet
-      .map(s => `<span class="brief-chip${s.isCarrier ? ' carrier' : ''}">${s.isCarrier ? '✈ ' : ''}${s.name} (${s.size})</span>`)
+      .map(s => {
+        const typeLabel = getShipTypeLabel(s);
+        const typeClass = getShipTypeClass(s);
+        const typeTag = needsSeparateType(s)
+          ? `<span class="brief-type type-${typeClass}">${typeLabel}</span>`
+          : '';
+        return `<span class="brief-chip${s.isCarrier ? ' carrier' : ''}">${typeTag}${s.isCarrier ? '✈ ' : ''}${s.name} (${s.size})</span>`;
+      })
       .join('');
 
     dom.briefWeapons.innerHTML = sc.weapons
@@ -576,7 +608,7 @@
       const nextUnplaced = game.playerShips.find(s => !s.placed);
       selectedShipId = nextUnplaced ? nextUnplaced.id : selectedShipId;
       const ship = game.getShip(game.playerShips, game.playerBoard[r][c].shipId);
-      setLog(`${ship.name}(${ship.size}マス) を ${window.NAVAL_COL_LABELS[c]}${r + 1} に配置しました。`);
+      setLog(`${formatShipLabel(ship)}(${ship.size}マス) を ${window.NAVAL_COL_LABELS[c]}${r + 1} に配置しました。`);
       clearPlayerPreview();
       renderAll();
     } else {
@@ -656,7 +688,7 @@
 
       if (sunkShips.length > 0) {
         audio.playSunk();
-        const names = sunkShips.map(s => s.name).join('・');
+        const names = sunkShips.map(s => formatShipLabel(s)).join('・');
         setLog(`${action.weaponName}により敵 ${names} を撃沈しました！`);
         showToast(`💥 敵 ${names} を撃沈！`, false);
       } else if (hits.length > 0) {
@@ -717,7 +749,7 @@
 
         if (sunkShips.length > 0) {
           audio.playSunk();
-          const names = sunkShips.map(s => s.name).join('・');
+          const names = sunkShips.map(s => formatShipLabel(s)).join('・');
           setLog(res.isAirstrike
             ? `警告！${res.airLabel}の爆撃 [${res.centerCoord}周辺] により、自軍 ${names} が撃沈されました！`
             : `警告！敵の砲撃 [${shots[0].coord}] により、自軍 ${names} が撃沈されました！`);
@@ -876,8 +908,20 @@
   function renderRoster(container, ships) {
     container.innerHTML = '';
     for (const ship of ships) {
+      const typeLabel = getShipTypeLabel(ship);
+      const typeClass = getShipTypeClass(ship);
       const item = document.createElement('div');
-      item.className = `roster-item${ship.sunk ? ' sunk' : ''}${ship.isCarrier ? ' is-carrier' : ''}`;
+      item.className = `roster-item type-${typeClass}${ship.sunk ? ' sunk' : ''}${ship.isCarrier ? ' is-carrier' : ''}`;
+      if (typeLabel) {
+        item.title = `${typeLabel}・${ship.name}（${ship.size}マス）`;
+      }
+
+      if (typeLabel) {
+        const typeEl = document.createElement('span');
+        typeEl.className = `roster-type type-${typeClass}`;
+        typeEl.textContent = typeLabel;
+        item.appendChild(typeEl);
+      }
 
       const name = document.createElement('span');
       name.className = 'roster-name';
@@ -906,9 +950,16 @@
       if (ship.id === selectedShipId) btn.classList.add('selected');
       if (ship.placed) btn.classList.add('placed');
 
+      const typeLabel = getShipTypeLabel(ship);
+      const typeClass = getShipTypeClass(ship);
+      const typeHtml = needsSeparateType(ship)
+        ? `<span class="chip-type type-${typeClass}">${typeLabel}</span>`
+        : '';
+
       btn.innerHTML = `
         <span class="chip-check">${ship.placed ? '✓' : '▸'}</span>
-        <span>${ship.isCarrier ? '✈' : ''}${ship.name}</span>
+        ${typeHtml}
+        <span class="chip-name">${ship.isCarrier ? '✈' : ''}${ship.name}</span>
         <small>(${ship.size})</small>
       `;
       btn.addEventListener('click', () => {

@@ -1513,17 +1513,25 @@ html, body {
    ========================================================================== */
 @media (max-width: 860px) {
   .top-bar {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: 1fr;
     grid-template-areas:
-      "brand actions"
-      "status status";
-    gap: 8px;
-    padding: 8px 10px;
+      "brand"
+      "actions"
+      "status";
+    gap: 6px;
+    padding: 7px 8px;
   }
 
-  .brand { grid-area: brand; }
-  .top-actions { grid-area: actions; }
-  .status-banner { grid-area: status; justify-content: flex-start; }
+  .brand { grid-area: brand; min-width: 0; gap: 7px; }
+  .radar-dot { width: 10px; height: 10px; flex-shrink: 0; }
+  .brand-text { min-width: 0; }
+  .brand-title { font-size: 0.94rem; letter-spacing: 0.08em; gap: 6px; white-space: nowrap; }
+  .brand-sub { display: none; }
+  .app-ver { font-size: 0.62rem; padding: 1px 5px; }
+  .top-actions { grid-area: actions; display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+  .top-actions .icon-btn { justify-content: center; padding: 6px 4px; font-size: 0.88rem; }
+  .status-banner { grid-area: status; justify-content: flex-start; padding: 5px 8px; }
+  .status-msg { font-size: 0.78rem; }
 
   .icon-btn .btn-label {
     display: none;
@@ -2138,5 +2146,128 @@ body.theme-aegis {
   }
   .brief-actions {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   艦種（戦艦・巡洋艦・駆逐艦・空母・潜水艦）バッジ＆カテゴリ色分け
+   ========================================================================== */
+.fleet-roster {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.roster-item {
+  min-width: 0;
+  gap: 2px;
+  padding: 4px 4px 5px;
+}
+
+.roster-type {
+  font-size: 0.61rem;
+  font-weight: 800;
+  line-height: 1.15;
+  padding: 1px 5px;
+  border-radius: 99px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+}
+
+.roster-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chip-type,
+.brief-type {
+  display: inline-block;
+  font-size: 0.65rem;
+  font-weight: 800;
+  line-height: 1.15;
+  padding: 1px 5px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.brief-type {
+  margin-right: 5px;
+}
+
+.brief-chip {
+  display: inline-flex;
+  align-items: center;
+}
+
+.chip-name {
+  white-space: nowrap;
+}
+
+/* カテゴリ別カラー */
+.roster-type.type-carrier,
+.chip-type.type-carrier,
+.brief-type.type-carrier {
+  background: rgba(255, 184, 0, 0.22);
+  color: #ffd966;
+  border: 1px solid rgba(255, 184, 0, 0.45);
+}
+
+.roster-type.type-battleship,
+.chip-type.type-battleship,
+.brief-type.type-battleship {
+  background: rgba(255, 112, 67, 0.22);
+  color: #ffab91;
+  border: 1px solid rgba(255, 112, 67, 0.45);
+}
+
+.roster-type.type-cruiser,
+.chip-type.type-cruiser,
+.brief-type.type-cruiser {
+  background: rgba(0, 212, 255, 0.18);
+  color: #9beeff;
+  border: 1px solid rgba(0, 212, 255, 0.4);
+}
+
+.roster-type.type-submarine,
+.chip-type.type-submarine,
+.brief-type.type-submarine {
+  background: rgba(186, 104, 200, 0.22);
+  color: #e1bee7;
+  border: 1px solid rgba(186, 104, 200, 0.45);
+}
+
+.roster-type.type-destroyer,
+.chip-type.type-destroyer,
+.brief-type.type-destroyer {
+  background: rgba(0, 240, 160, 0.16);
+  color: #80f7cf;
+  border: 1px solid rgba(0, 240, 160, 0.38);
+}
+
+.roster-item.sunk .roster-type {
+  filter: grayscale(0.75);
+}
+
+@media (max-width: 860px) {
+  .ship-chip .chip-type {
+    font-size: 0.56rem;
+    padding: 0 3px;
+  }
+  .ship-chip .chip-name {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (max-width: 480px) {
+  .roster-type {
+    font-size: 0.54rem;
+    padding: 1px 3px;
+  }
+  .roster-item {
+    padding: 3px 2px 4px;
   }
 }

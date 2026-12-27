@@ -9,11 +9,11 @@
   const COL_LABELS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
 
   const FLEET_TEMPLATE = [
-    { id: 'carrier', name: '空母', code: 'CVN', size: 5, isCarrier: true },
-    { id: 'battleship', name: '戦艦', code: 'BB', size: 4, isCarrier: false },
-    { id: 'cruiser', name: '巡洋艦', code: 'CG', size: 3, isCarrier: false },
-    { id: 'submarine', name: '潜水艦', code: 'SSN', size: 3, isCarrier: false },
-    { id: 'destroyer', name: '駆逐艦', code: 'DD', size: 2, isCarrier: false }
+    { id: 'carrier', name: '空母', code: 'CVN', shipType: '空母', size: 5, isCarrier: true },
+    { id: 'battleship', name: '戦艦', code: 'BB', shipType: '戦艦', size: 4, isCarrier: false },
+    { id: 'cruiser', name: '巡洋艦', code: 'CG', shipType: '巡洋艦', size: 3, isCarrier: false },
+    { id: 'submarine', name: '潜水艦', code: 'SSN', shipType: '潜水艦', size: 3, isCarrier: false },
+    { id: 'destroyer', name: '駆逐艦', code: 'DD', shipType: '駆逐艦', size: 2, isCarrier: false }
   ];
 
   function createEmptyBoard() {
@@ -32,6 +32,7 @@
       id: tpl.id,
       name: tpl.name,
       code: tpl.code,
+      shipType: tpl.shipType || (global.NavalScenarios ? global.NavalScenarios.getShipType(tpl) : ''),
       size: tpl.size,
       isCarrier: Boolean(tpl.isCarrier),
       placed: false,

@@ -7,7 +7,7 @@
 (function (global) {
   'use strict';
 
-  const APP_VERSION = '1.4.0';
+  const APP_VERSION = '1.4.1';
   const DEFAULT_REPO = 'hiroshigonoi/naval-command';
   const REPO_STORAGE_KEY = 'naval_command_update_repo_v1';
 
