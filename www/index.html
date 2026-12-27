@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>NAVAL COMMAND — 戦術ソナー海戦</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="css/style.css?v=5">
+  <link rel="stylesheet" href="css/style.css?v=6">
 </head>
 <body>
   <div class="crt-overlay" aria-hidden="true"></div>
@@ -19,7 +19,7 @@
       <div class="brand">
         <div class="radar-dot" aria-hidden="true"></div>
         <div class="brand-text">
-          <h1 class="brand-title">NAVAL COMMAND <span class="app-ver" id="headerVersion">v1.1.0</span></h1>
+          <h1 class="brand-title">NAVAL COMMAND <span class="app-ver" id="headerVersion">v1.1.1</span></h1>
           <span class="brand-sub">TACTICAL SONAR BATTLESHIP</span>
         </div>
       </div>
@@ -213,11 +213,16 @@
         </section>
 
         <section class="manual-section">
-          <h4>3. 戦闘と特殊兵装（タクティカルモード）</h4>
+          <h4>3. ゲームモードと特殊兵装</h4>
+          <ul class="manual-list">
+            <li><strong>タクティカル（初期設定）</strong>：通常の主砲攻撃に加えて、1戦につき各1回使える2つの特殊兵装（ソナー探査・十字一斉射撃）が使える戦術モードです。</li>
+            <li><strong>クラシック</strong>：特殊兵装なし。1ターン1発ずつ撃ち合う昔ながらの純粋なルールです。</li>
+          </ul>
+          <p class="manual-note">▼ 戦闘中に使える兵装</p>
           <ul class="manual-list">
             <li><strong>🎯 主砲単発</strong>：敵海域のマスを1つ選んで砲撃します（基本攻撃）。</li>
-            <li><strong>📡 ソナー探査（1戦1回）</strong>：指定したマスを中心とする<strong>3×3範囲内の敵艦マス数</strong>を探知します。<strong>ターンを消費せず</strong>続けて砲撃できます。</li>
-            <li><strong>💥 十字一斉射撃（1戦1回）</strong>：指定したマス＋上下左右の<strong>最大5マスへ同時砲撃</strong>します。</li>
+            <li><strong>📡 ソナー探査（タクティカル限定・1戦1回）</strong>：指定したマスを中心とする<strong>3×3範囲内の敵艦マス数</strong>を探知します。<strong>ターンを消費せず</strong>続けて砲撃できます。</li>
+            <li><strong>💥 十字一斉射撃（タクティカル限定・1戦1回）</strong>：指定したマス＋上下左右の<strong>最大5マスへ同時砲撃</strong>します。</li>
           </ul>
           <p class="manual-note">※スマホ・縦画面では上部の「🎯 敵海域」「🛡 自軍海域」タブで盤面を切り替えられます。</p>
         </section>
@@ -297,7 +302,7 @@
         <div class="setting-block update-setting-block">
           <div class="update-setting-head">
             <label class="setting-label" for="inputUpdateRepo">アップデート確認（GitHub Releases）</label>
-            <span class="ver-pill" id="settingsVersion">現在 v1.1.0</span>
+            <span class="ver-pill" id="settingsVersion">現在 v1.1.1</span>
           </div>
           <div class="update-repo-row">
             <input type="text" class="repo-input" id="inputUpdateRepo" placeholder="owner/repo" autocomplete="off" spellcheck="false">
@@ -344,10 +349,10 @@
   <!-- トースト通知（撃沈アラートなど） -->
   <div class="toast-banner hidden" id="toastBanner" role="alert"></div>
 
-  <script src="js/audio.js?v=5"></script>
-  <script src="js/ai.js?v=5"></script>
-  <script src="js/game.js?v=5"></script>
-  <script src="js/updater.js?v=5"></script>
-  <script src="js/ui.js?v=5"></script>
+  <script src="js/audio.js?v=6"></script>
+  <script src="js/ai.js?v=6"></script>
+  <script src="js/game.js?v=6"></script>
+  <script src="js/updater.js?v=6"></script>
+  <script src="js/ui.js?v=6"></script>
 </body>
 </html>
