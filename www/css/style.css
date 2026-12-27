@@ -369,6 +369,185 @@ html, body {
   color: #ff9ba5;
 }
 
+.icon-btn.online-btn {
+  border-color: rgba(0, 212, 255, 0.45);
+  color: #a9ebff;
+}
+
+.icon-btn.online-btn:hover {
+  background: rgba(0, 212, 255, 0.16);
+  border-color: var(--cyan);
+}
+
+/* オンライン対戦中ステータスバー */
+.online-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: rgba(0, 212, 255, 0.1);
+  border: 1px solid rgba(0, 212, 255, 0.45);
+  border-radius: var(--radius-sm);
+  padding: 7px 12px;
+}
+
+.online-bar-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.86rem;
+}
+
+.online-pill {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--cyan);
+  color: #02141c;
+}
+
+.online-room-code {
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+  color: #d4f7ff;
+}
+
+.online-room-code strong {
+  font-size: 1.05rem;
+  letter-spacing: 0.12em;
+  color: var(--sonar-green);
+}
+
+.online-role-label {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.online-bar-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.cmd-btn.danger-outline {
+  border-color: rgba(255, 59, 78, 0.55);
+  color: #ff9ba5;
+}
+
+.cmd-btn.danger-outline:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: rgba(255, 59, 78, 0.16);
+}
+
+/* オンライン対戦モーダル */
+.online-card {
+  max-width: 450px;
+}
+
+.online-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: rgba(4, 16, 26, 0.72);
+  border: 1px solid rgba(0, 240, 160, 0.16);
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.online-box h4 {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--cyan);
+}
+
+.online-divider {
+  display: flex;
+  align-items: center;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  margin: 12px 0;
+}
+
+.online-divider::before,
+.online-divider::after {
+  content: "";
+  flex: 1;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.online-divider span {
+  padding: 0 10px;
+}
+
+.join-row {
+  display: flex;
+  gap: 8px;
+}
+
+.code-input {
+  flex: 1;
+  min-width: 0;
+  background: #030c14;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--sonar-green);
+  font-family: var(--font-mono);
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  text-align: center;
+  padding: 8px 10px;
+}
+
+.code-input:focus {
+  outline: none;
+  border-color: var(--cyan);
+}
+
+.online-error {
+  margin: 10px 0 0;
+  font-size: 0.82rem;
+  color: #ff8a96;
+  text-align: center;
+}
+
+.waiting-lead {
+  margin: 0 0 10px;
+  text-align: center;
+  font-size: 0.88rem;
+  color: var(--text-main);
+}
+
+.big-room-code {
+  font-family: var(--font-mono);
+  font-size: 2.6rem;
+  font-weight: 900;
+  letter-spacing: 0.28em;
+  text-align: center;
+  color: var(--sonar-green);
+  background: rgba(0, 240, 160, 0.08);
+  border: 1px dashed var(--sonar-green);
+  border-radius: 10px;
+  padding: 14px 10px;
+  margin-bottom: 12px;
+}
+
+.waiting-sub {
+  margin: 0 0 14px;
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.waiting-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
 /* ==========================================================================
    モバイル・縦画面用タブ（広幅画面では非表示）
    ========================================================================== */

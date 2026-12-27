@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>NAVAL COMMAND — 戦術ソナー海戦</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="css/style.css?v=6">
+  <link rel="stylesheet" href="css/style.css?v=7">
 </head>
 <body>
   <div class="crt-overlay" aria-hidden="true"></div>
@@ -19,7 +19,7 @@
       <div class="brand">
         <div class="radar-dot" aria-hidden="true"></div>
         <div class="brand-text">
-          <h1 class="brand-title">NAVAL COMMAND <span class="app-ver" id="headerVersion">v1.1.1</span></h1>
+          <h1 class="brand-title">NAVAL COMMAND <span class="app-ver" id="headerVersion">v1.2.0</span></h1>
           <span class="brand-sub">TACTICAL SONAR BATTLESHIP</span>
         </div>
       </div>
@@ -30,6 +30,10 @@
       </div>
 
       <div class="top-actions">
+        <button type="button" class="icon-btn online-btn" id="btnOnline" title="オンライン2人対戦" aria-label="オンライン対戦">
+          <span class="btn-icon">🌐</span>
+          <span class="btn-label">対戦</span>
+        </button>
         <button type="button" class="icon-btn" id="btnManual" title="操作マニュアル・遊び方" aria-label="遊び方">
           <span class="btn-icon">❓</span>
           <span class="btn-label">遊び方</span>
@@ -58,6 +62,19 @@
       <div class="update-banner-actions">
         <a class="update-dl-btn" id="btnUpdateDownload" href="#" target="_blank" rel="noopener noreferrer">⬇ APKダウンロード</a>
         <button type="button" class="update-close-btn" id="btnDismissUpdate" aria-label="案内を閉じる">✕</button>
+      </div>
+    </div>
+
+    <!-- オンライン対戦中ステータスバー -->
+    <div class="online-bar hidden" id="onlineBar" role="region" aria-label="オンライン対戦ステータス">
+      <div class="online-bar-info">
+        <span class="online-pill">🌐 ONLINE</span>
+        <span class="online-room-code">ROOM: <strong id="onlineRoomCode">----</strong></span>
+        <span class="online-role-label" id="onlineRoleLabel">先攻（ホスト）</span>
+      </div>
+      <div class="online-bar-actions">
+        <button type="button" class="cmd-btn small-btn" id="btnCopyRoomCode">📋 番号コピー</button>
+        <button type="button" class="cmd-btn small-btn danger-outline" id="btnLeaveOnline">退出（AI戦へ）</button>
       </div>
     </div>
 
@@ -265,9 +282,62 @@
             <li>新しいバージョンが公開されると画面上部に<strong>UPDATE案内</strong>が表示されます（設定画面の「🔄 確認」からも手動チェック可能です）。</li>
           </ul>
         </section>
+
+        <section class="manual-section">
+          <h4>6. オンライン2人対戦（別端末で対戦）</h4>
+          <ul class="manual-list">
+            <li>右上の<strong>🌐 対戦</strong>を押して、「<strong>部屋を作る</strong>」を選ぶと<strong>4桁のルーム番号</strong>が発行されます。</li>
+            <li>対戦相手が自分のスマホ／タブレットで「<strong>部屋に入る</strong>」に同じ4桁番号を入れるとマッチング完了！</li>
+            <li>お互いに艦隊を配置して<strong>✅ 準備完了</strong>を押すとリアルタイムで対戦が始まります（ホストが先攻）。</li>
+            <li>ブラウザ（<code>battleship.aizu-webplan.com</code>）から参加する相手とも対戦できます。</li>
+          </ul>
+        </section>
       </div>
       <div class="modal-footer">
         <button type="button" class="cmd-btn primary full" id="btnManualOk">了解（閉じる）</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- オンライン対戦モーダル -->
+  <div class="modal-backdrop hidden" id="onlineModal" role="dialog" aria-modal="true" aria-labelledby="onlineTitle">
+    <div class="modal-card online-card">
+      <div class="modal-header">
+        <h3 id="onlineTitle">🌐 オンライン2人対戦</h3>
+        <button type="button" class="close-btn" id="btnCloseOnline" aria-label="閉じる">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="onlineLobbyView">
+          <div class="online-box">
+            <h4>部屋を作って相手を待つ（ホスト・先攻）</h4>
+            <div class="segmented" id="onlineModeGroup">
+              <button type="button" class="seg-btn active" data-mode="tactical">タクティカル<small>特殊兵装あり</small></button>
+              <button type="button" class="seg-btn" data-mode="classic">クラシック<small>通常砲撃のみ</small></button>
+            </div>
+            <button type="button" class="cmd-btn primary full" id="btnCreateRoom">⚔ 部屋を作る（4桁番号を発行）</button>
+          </div>
+
+          <div class="online-divider"><span>または</span></div>
+
+          <div class="online-box">
+            <h4>相手の部屋に参加する（ゲスト・後攻）</h4>
+            <div class="join-row">
+              <input type="text" class="code-input" id="inputRoomCode" inputmode="numeric" maxlength="4" placeholder="4桁番号" autocomplete="off">
+              <button type="button" class="cmd-btn primary" id="btnJoinRoom">🚪 参加する</button>
+            </div>
+          </div>
+          <p class="online-error hidden" id="onlineError"></p>
+        </div>
+
+        <div id="onlineWaitingView" class="hidden">
+          <p class="waiting-lead">対戦相手に以下の4桁番号を伝えてください</p>
+          <div class="big-room-code" id="waitingRoomCode">----</div>
+          <p class="waiting-sub">相手が番号を入力すると自動で艦隊配置へ進みます…</p>
+          <div class="waiting-actions">
+            <button type="button" class="cmd-btn" id="btnCopyWaitingCode">📋 番号をコピー</button>
+            <button type="button" class="cmd-btn danger-outline" id="btnCancelWaiting">キャンセル</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -302,7 +372,7 @@
         <div class="setting-block update-setting-block">
           <div class="update-setting-head">
             <label class="setting-label" for="inputUpdateRepo">アップデート確認（GitHub Releases）</label>
-            <span class="ver-pill" id="settingsVersion">現在 v1.1.1</span>
+            <span class="ver-pill" id="settingsVersion">現在 v1.2.0</span>
           </div>
           <div class="update-repo-row">
             <input type="text" class="repo-input" id="inputUpdateRepo" placeholder="owner/repo" autocomplete="off" spellcheck="false">
@@ -349,10 +419,11 @@
   <!-- トースト通知（撃沈アラートなど） -->
   <div class="toast-banner hidden" id="toastBanner" role="alert"></div>
 
-  <script src="js/audio.js?v=6"></script>
-  <script src="js/ai.js?v=6"></script>
-  <script src="js/game.js?v=6"></script>
-  <script src="js/updater.js?v=6"></script>
-  <script src="js/ui.js?v=6"></script>
+  <script src="js/audio.js?v=7"></script>
+  <script src="js/ai.js?v=7"></script>
+  <script src="js/game.js?v=7"></script>
+  <script src="js/updater.js?v=7"></script>
+  <script src="js/online.js?v=7"></script>
+  <script src="js/ui.js?v=7"></script>
 </body>
 </html>

@@ -3,5 +3,6 @@ android/
 assets/icon.png
 *.apk
 *.log
+server/api/data/
 .DS_Store
 Thumbs.db

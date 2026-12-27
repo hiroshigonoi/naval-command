@@ -30,6 +30,7 @@
   const game = new window.NavalGame();
   const audio = new window.NavalAudio();
   const updater = new window.NavalUpdater();
+  const online = new window.NavalOnline();
 
   // UI状態
   let selectedShipId = game.playerShips[0].id;
@@ -38,6 +39,9 @@
   let toastTimer = null;
   let pendingDifficulty = game.difficulty;
   let pendingMode = game.mode;
+  let onlineCreateMode = 'tactical';
+  let onlineBusy = false;
+  let onlineResultShown = false;
 
   // DOM参照
   const dom = {
@@ -105,7 +109,25 @@
     btnDismissUpdate: document.getElementById('btnDismissUpdate'),
     inputUpdateRepo: document.getElementById('inputUpdateRepo'),
     btnCheckUpdate: document.getElementById('btnCheckUpdate'),
-    updateCheckStatus: document.getElementById('updateCheckStatus')
+    updateCheckStatus: document.getElementById('updateCheckStatus'),
+    btnOnline: document.getElementById('btnOnline'),
+    onlineBar: document.getElementById('onlineBar'),
+    onlineRoomCode: document.getElementById('onlineRoomCode'),
+    onlineRoleLabel: document.getElementById('onlineRoleLabel'),
+    btnCopyRoomCode: document.getElementById('btnCopyRoomCode'),
+    btnLeaveOnline: document.getElementById('btnLeaveOnline'),
+    onlineModal: document.getElementById('onlineModal'),
+    btnCloseOnline: document.getElementById('btnCloseOnline'),
+    onlineLobbyView: document.getElementById('onlineLobbyView'),
+    onlineWaitingView: document.getElementById('onlineWaitingView'),
+    onlineModeGroup: document.getElementById('onlineModeGroup'),
+    btnCreateRoom: document.getElementById('btnCreateRoom'),
+    inputRoomCode: document.getElementById('inputRoomCode'),
+    btnJoinRoom: document.getElementById('btnJoinRoom'),
+    onlineError: document.getElementById('onlineError'),
+    waitingRoomCode: document.getElementById('waitingRoomCode'),
+    btnCopyWaitingCode: document.getElementById('btnCopyWaitingCode'),
+    btnCancelWaiting: document.getElementById('btnCancelWaiting')
   };
 
   function loadPrefs() {
@@ -258,6 +280,7 @@
 
   function onPlayerCellClick(r, c) {
     if (game.phase !== 'deploy') return;
+    if (online.active && online.lastState && online.lastState.myReady) return;
 
     // 配置済みの艦をクリックしたらその艦を選択しやすくする（同じ艦でない場合）
     const existingId = game.playerBoard[r][c].shipId;
@@ -283,8 +306,29 @@
     }
   }
 
-  function onEnemyCellClick(r, c) {
+  async function onEnemyCellClick(r, c) {
     if (game.phase !== 'battle' || game.turn !== 'player') return;
+
+    if (online.active) {
+      if (onlineBusy) return;
+      onlineBusy = true;
+      try {
+        const weapon = game.selectedWeapon;
+        const res = await online.fire(weapon, r, c);
+        if (!res.ok) {
+          if (res.error) showToast(res.error, true);
+          return;
+        }
+        clearEnemyPreview();
+        if (weapon !== 'normal') {
+          game.selectedWeapon = 'normal';
+        }
+        applyOnlineState(res, true);
+      } finally {
+        onlineBusy = false;
+      }
+      return;
+    }
 
     if (game.selectedWeapon === 'sonar') {
       const res = game.playerUseSonar(r, c);
@@ -504,7 +548,20 @@
     dom.battleControls.classList.toggle('hidden', isDeploy);
 
     dom.orientationText.textContent = horizontal ? '横' : '縦';
-    dom.btnStartBattle.disabled = !game.allPlayerShipsPlaced();
+    if (online.active) {
+      const myReady = Boolean(online.lastState && online.lastState.myReady);
+      dom.btnStartBattle.textContent = myReady ? '⏳ 相手の配置待ち…' : '✅ 準備完了';
+      dom.btnStartBattle.disabled = myReady || !game.allPlayerShipsPlaced();
+      dom.btnAutoPlace.disabled = myReady;
+      dom.btnClearPlace.disabled = myReady;
+      dom.btnRotate.disabled = myReady;
+    } else {
+      dom.btnStartBattle.textContent = '⚔ 作戦開始';
+      dom.btnStartBattle.disabled = !game.allPlayerShipsPlaced();
+      dom.btnAutoPlace.disabled = false;
+      dom.btnClearPlace.disabled = false;
+      dom.btnRotate.disabled = false;
+    }
 
     // 特殊兵装表示切替
     const isTactical = game.mode === 'tactical';
@@ -523,7 +580,7 @@
     // テレメトリ
     dom.statTurn.textContent = String(game.turnCount);
     dom.statAccuracy.textContent = `${game.getAccuracy()}%`;
-    dom.statDifficulty.textContent = DIFF_INFO[game.difficulty].label;
+    dom.statDifficulty.textContent = online.active ? '対人戦' : DIFF_INFO[game.difficulty].label;
 
     // サウンドボタン
     dom.soundIcon.textContent = audio.enabled ? '🔊' : '🔇';
@@ -542,9 +599,13 @@
     dom.phaseTag.className = 'status-tag';
     if (game.phase === 'deploy') {
       dom.phaseTag.textContent = 'DEPLOYMENT';
-      dom.statusMessage.textContent = game.allPlayerShipsPlaced()
-        ? '全艦配置完了！「作戦開始」を押して出撃してください'
-        : '自軍海域に艦隊を配置してください（自動配置もOK）';
+      if (online.active && online.lastState && online.lastState.myReady) {
+        dom.statusMessage.textContent = '配置完了！対戦相手が「準備完了」を押すのを待っています…';
+      } else {
+        dom.statusMessage.textContent = game.allPlayerShipsPlaced()
+          ? (online.active ? '全艦配置完了！「✅ 準備完了」を押してください' : '全艦配置完了！「作戦開始」を押して出撃してください')
+          : '自軍海域に艦隊を配置してください（自動配置もOK）';
+      }
     } else if (game.phase === 'battle') {
       if (game.turn === 'player') {
         dom.phaseTag.textContent = 'YOUR TURN';
@@ -553,12 +614,12 @@
         } else if (game.selectedWeapon === 'salvo') {
           dom.statusMessage.textContent = '💥 十字一斉射撃：敵海域の着弾中心マスを選んでください';
         } else {
-          dom.statusMessage.textContent = '敵海域のマスを選んで砲撃してください';
+          dom.statusMessage.textContent = 'あなたの番です！敵海域のマスを選んで砲撃してください';
         }
       } else {
-        dom.phaseTag.textContent = 'ENEMY TURN';
+        dom.phaseTag.textContent = online.active ? 'OPPONENT TURN' : 'ENEMY TURN';
         dom.phaseTag.classList.add('enemy-turn');
-        dom.statusMessage.textContent = '敵艦隊が照準を合わせています…';
+        dom.statusMessage.textContent = online.active ? '対戦相手が照準を合わせています…' : '敵艦隊が照準を合わせています…';
       }
     } else {
       if (game.winner === 'player') {
@@ -585,6 +646,9 @@
 
   function startNewGame() {
     if (enemyTurnTimer) clearTimeout(enemyTurnTimer);
+    if (online.active) {
+      leaveOnlineMode(false);
+    }
     game.reset();
     selectedShipId = game.playerShips[0].id;
     horizontal = true;
@@ -592,6 +656,199 @@
     setMobileView('player');
     setLog('新規作戦を開始しました。艦隊を配置してください。');
     renderAll();
+  }
+
+  function showOnlineError(msg) {
+    if (!msg) {
+      dom.onlineError.classList.add('hidden');
+      dom.onlineError.textContent = '';
+      return;
+    }
+    dom.onlineError.textContent = msg;
+    dom.onlineError.classList.remove('hidden');
+  }
+
+  function copyRoomCodeText(code) {
+    if (!code) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(code).then(() => {
+        showToast(`📋 ルーム番号 ${code} をコピーしました`, false);
+      }).catch(() => {
+        showToast(`ルーム番号: ${code}`, false);
+      });
+    } else {
+      showToast(`ルーム番号: ${code}`, false);
+    }
+  }
+
+  function leaveOnlineMode(showNotice = true) {
+    online.leave();
+    onlineResultShown = false;
+    dom.onlineBar.classList.add('hidden');
+    dom.onlineModal.classList.add('hidden');
+    dom.onlineWaitingView.classList.add('hidden');
+    dom.onlineLobbyView.classList.remove('hidden');
+    game.reset();
+    selectedShipId = game.playerShips[0].id;
+    horizontal = true;
+    setMobileView('player');
+    if (showNotice) {
+      setLog('オンライン対戦を終了し、オフラインAI戦へ戻りました。');
+      showToast('AI戦モードに戻りました', false);
+    }
+    renderAll();
+  }
+
+  function applyOnlineState(state, fromLocalAction = false) {
+    if (!state || !state.ok || !online.active || state.code !== online.code) return;
+    if (!fromLocalAction && (state.seq || 0) < online.lastSeq) return;
+
+    // 相手が退出した場合
+    if (state.phase === 'abandoned') {
+      online.leave();
+      onlineResultShown = false;
+      dom.onlineBar.classList.add('hidden');
+      dom.onlineModal.classList.add('hidden');
+      dom.onlineWaitingView.classList.add('hidden');
+      dom.onlineLobbyView.classList.remove('hidden');
+      game.reset();
+      selectedShipId = game.playerShips[0].id;
+      setMobileView('player');
+      setLog('対戦相手がルームから退出しました。オフラインAI戦へ戻りました。');
+      showToast('⚠ 対戦相手が退出しました（AI戦へ戻りました）', true);
+      renderAll();
+      return;
+    }
+
+    const prevPhase = game.phase;
+    const isNewEvent = state.seq > online.lastSeq || fromLocalAction;
+    if (state.seq > online.lastSeq) {
+      online.lastSeq = state.seq;
+    }
+
+    game.mode = state.mode;
+    game.turnCount = state.turnCount;
+    game.playerShots = state.myShots;
+    game.playerHits = state.myHits;
+    game.sonarAmmo = state.sonarAmmo;
+    game.salvoAmmo = state.salvoAmmo;
+    if (game.mode !== 'tactical' || (game.selectedWeapon === 'sonar' && game.sonarAmmo <= 0) || (game.selectedWeapon === 'salvo' && game.salvoAmmo <= 0)) {
+      game.selectedWeapon = 'normal';
+    }
+    game.sonarMarks = Array.isArray(state.sonarMarks) ? state.sonarMarks : [];
+    game.lastEnemyShot = state.lastIncomingShot || null;
+    game.enemyBoard = state.opponentBoard;
+    game.enemyShips = state.opponentShips;
+
+    // 待機モーダル制御（ポーリングで勝手に再表示しない）
+    if (state.phase === 'waiting') {
+      dom.waitingRoomCode.textContent = state.code;
+      if (fromLocalAction) {
+        dom.onlineLobbyView.classList.add('hidden');
+        dom.onlineWaitingView.classList.remove('hidden');
+        dom.onlineModal.classList.remove('hidden');
+      }
+    } else {
+      if (!dom.onlineWaitingView.classList.contains('hidden')) {
+        dom.onlineModal.classList.add('hidden');
+        dom.onlineWaitingView.classList.add('hidden');
+        dom.onlineLobbyView.classList.remove('hidden');
+        audio.playSonar();
+        showToast('🤝 対戦相手が参加しました！艦隊を配置してください', false);
+      }
+    }
+
+    // ステータスバー更新
+    dom.onlineRoomCode.textContent = state.code;
+    dom.onlineRoleLabel.textContent = state.role === 'p1' ? 'あなた: 先攻（ホスト）' : 'あなた: 後攻（ゲスト）';
+    dom.onlineBar.classList.remove('hidden');
+
+    if (state.phase === 'deploy' || state.phase === 'waiting') {
+      if (prevPhase !== 'deploy') {
+        game.reset();
+        game.mode = state.mode;
+        game.sonarAmmo = state.sonarAmmo;
+        game.salvoAmmo = state.salvoAmmo;
+        selectedShipId = game.playerShips[0].id;
+        onlineResultShown = false;
+        dom.resultModal.classList.add('hidden');
+        setMobileView('player');
+      }
+      if (state.myReady && Array.isArray(state.myShips) && state.myShips.length > 0) {
+        game.playerBoard = state.myBoard;
+        game.playerShips = state.myShips;
+      }
+      game.phase = 'deploy';
+    } else if (state.phase === 'battle') {
+      game.phase = 'battle';
+      game.turn = state.isMyTurn ? 'player' : 'enemy';
+      game.playerBoard = state.myBoard;
+      game.playerShips = state.myShips;
+      if (prevPhase !== 'battle') {
+        audio.playSonar();
+        setMobileView('enemy');
+        showToast(state.isMyTurn ? '⚔ 作戦開始！あなたの先攻です' : '⚔ 作戦開始！相手の先攻です', false);
+      }
+    } else if (state.phase === 'gameover') {
+      game.phase = 'gameover';
+      game.turn = 'player';
+      game.winner = state.winner === state.role ? 'player' : 'enemy';
+      game.playerBoard = state.myBoard;
+      game.playerShips = state.myShips;
+    }
+
+    // 新着イベントのログ・効果音・トースト処理
+    const ev = state.lastEvent;
+    if (isNewEvent && ev) {
+      const isMine = ev.actor === state.role;
+      if (ev.type === 'sonar') {
+        if (isMine) {
+          audio.playSonar();
+          setLog(`ソナー探査 [${ev.coord}周辺3×3]：敵艦反応 ${ev.count} マス！（ターン消費なし）`);
+          showToast(`📡 ソナー反応：${ev.count} マス`, false);
+        } else {
+          audio.playSonar();
+          setLog('対戦相手がソナー探査を実行しました！');
+        }
+      } else if (ev.type === 'sunk') {
+        audio.playSunk();
+        const names = Array.isArray(ev.sunkNames) ? ev.sunkNames.join('・') : '';
+        if (isMine) {
+          setLog(`相手の ${names} を撃沈しました！`);
+          showToast(`💥 相手の ${names} を撃沈！`, false);
+        } else {
+          setLog(`警告！相手の砲撃 [${ev.coord}] により、自軍 ${names} が撃沈されました！`);
+          showToast(`⚠ 自軍 ${names} が撃沈されました`, true);
+        }
+      } else if (ev.type === 'hit') {
+        audio.playHit();
+        if (isMine) {
+          setLog(ev.weapon === 'salvo'
+            ? `十字一斉射撃 [${ev.coord}]：${ev.shotCount}発中 ${ev.hitCount}発命中！`
+            : `主砲命中！ [${ev.coord}] 相手艦に損害を与えました。`);
+        } else {
+          setLog(`被弾！相手の砲撃が [${ev.coord}] に命中！`);
+        }
+      } else if (ev.type === 'miss') {
+        audio.playSplash();
+        if (isMine) {
+          setLog(ev.weapon === 'salvo'
+            ? `十字一斉射撃 [${ev.coord}]：命中なし（すべて水柱）。`
+            : `着弾 [${ev.coord}]：外れ（水柱）。相手のターンです。`);
+        } else {
+          setLog(`相手の砲撃 [${ev.coord}] は外れました。あなたの番です！`);
+        }
+      } else if (ev.message) {
+        setLog(ev.message);
+      }
+    }
+
+    renderAll();
+
+    if (game.phase === 'gameover' && !onlineResultShown) {
+      onlineResultShown = true;
+      handleGameOver();
+    }
   }
 
   function syncSettingsModal() {
@@ -680,7 +937,24 @@
       renderAll();
     });
 
-    dom.btnStartBattle.addEventListener('click', () => {
+    dom.btnStartBattle.addEventListener('click', async () => {
+      if (online.active) {
+        if (!game.allPlayerShipsPlaced() || onlineBusy) return;
+        onlineBusy = true;
+        try {
+          const res = await online.sendReady(game.playerShips);
+          if (!res.ok) {
+            showToast(res.error || '準備完了の送信に失敗しました', true);
+            return;
+          }
+          audio.playPlace();
+          applyOnlineState(res, true);
+        } finally {
+          onlineBusy = false;
+        }
+        return;
+      }
+
       if (!game.startBattle()) return;
       audio.playSonar();
       setMobileView('enemy');
@@ -713,10 +987,121 @@
 
     // 新規作戦
     dom.btnNewGame.addEventListener('click', startNewGame);
-    dom.btnPlayAgain.addEventListener('click', startNewGame);
+    dom.btnPlayAgain.addEventListener('click', async () => {
+      if (online.active) {
+        if (onlineBusy) return;
+        onlineBusy = true;
+        dom.btnPlayAgain.disabled = true;
+        try {
+          const res = await online.rematch();
+          if (!res.ok) {
+            showToast(res.error || '再戦の開始に失敗しました', true);
+            return;
+          }
+          dom.resultModal.classList.add('hidden');
+          onlineResultShown = false;
+          applyOnlineState(res, true);
+        } finally {
+          onlineBusy = false;
+          dom.btnPlayAgain.disabled = false;
+        }
+        return;
+      }
+      startNewGame();
+    });
     dom.btnInspectBoard.addEventListener('click', () => {
       dom.resultModal.classList.add('hidden');
     });
+
+    // オンライン対戦モーダル＆操作
+    dom.btnOnline.addEventListener('click', () => {
+      showOnlineError('');
+      if (online.active && online.lastState && online.lastState.phase === 'waiting') {
+        dom.onlineLobbyView.classList.add('hidden');
+        dom.onlineWaitingView.classList.remove('hidden');
+      } else {
+        dom.onlineWaitingView.classList.add('hidden');
+        dom.onlineLobbyView.classList.remove('hidden');
+      }
+      dom.onlineModal.classList.remove('hidden');
+    });
+
+    dom.btnCloseOnline.addEventListener('click', () => {
+      dom.onlineModal.classList.add('hidden');
+    });
+
+    dom.onlineModal.addEventListener('click', e => {
+      if (e.target === dom.onlineModal) {
+        dom.onlineModal.classList.add('hidden');
+      }
+    });
+
+    dom.onlineModeGroup.addEventListener('click', e => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn) return;
+      onlineCreateMode = btn.dataset.mode;
+      dom.onlineModeGroup.querySelectorAll('.seg-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.mode === onlineCreateMode);
+      });
+    });
+
+    dom.btnCreateRoom.addEventListener('click', async () => {
+      showOnlineError('');
+      dom.btnCreateRoom.disabled = true;
+      try {
+        const res = await online.createRoom(onlineCreateMode);
+        if (!res.ok) {
+          showOnlineError(res.error || '部屋の作成に失敗しました。');
+          return;
+        }
+        onlineResultShown = false;
+        applyOnlineState(res, true);
+        online.startPolling(
+          state => applyOnlineState(state, false),
+          errMsg => {
+            leaveOnlineMode(false);
+            showToast(`⚠ ${errMsg}`, true);
+          },
+          1200
+        );
+      } finally {
+        dom.btnCreateRoom.disabled = false;
+      }
+    });
+
+    dom.btnJoinRoom.addEventListener('click', async () => {
+      showOnlineError('');
+      const code = dom.inputRoomCode.value.trim();
+      dom.btnJoinRoom.disabled = true;
+      try {
+        const res = await online.joinRoom(code);
+        if (!res.ok) {
+          showOnlineError(res.error || '部屋への参加に失敗しました。');
+          return;
+        }
+        dom.onlineModal.classList.add('hidden');
+        dom.inputRoomCode.value = '';
+        onlineResultShown = false;
+        audio.playSonar();
+        applyOnlineState(res, true);
+        online.startPolling(
+          state => applyOnlineState(state, false),
+          errMsg => {
+            leaveOnlineMode(false);
+            showToast(`⚠ ${errMsg}`, true);
+          },
+          1200
+        );
+        showToast(`🤝 ルーム ${res.code} に参加しました！`, false);
+      } finally {
+        dom.btnJoinRoom.disabled = false;
+      }
+    });
+
+    dom.btnCopyWaitingCode.addEventListener('click', () => copyRoomCodeText(online.code));
+    dom.btnCopyRoomCode.addEventListener('click', () => copyRoomCodeText(online.code));
+    dom.btnCancelWaiting.addEventListener('click', () => leaveOnlineMode(true));
+    dom.btnLeaveOnline.addEventListener('click', () => leaveOnlineMode(true));
 
     // 操作マニュアルモーダル
     dom.btnManual.addEventListener('click', () => {
@@ -771,6 +1156,9 @@
 
     dom.btnApplySettings.addEventListener('click', () => {
       if (enemyTurnTimer) clearTimeout(enemyTurnTimer);
+      if (online.active) {
+        leaveOnlineMode(false);
+      }
       const repoVal = dom.inputUpdateRepo.value.trim();
       if (repoVal) updater.setRepo(repoVal);
       game.setConfig({ difficulty: pendingDifficulty, mode: pendingMode });
