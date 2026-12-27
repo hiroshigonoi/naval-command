@@ -90,6 +90,7 @@
     difficultyDesc: document.getElementById('difficultyDesc'),
     modeGroup: document.getElementById('modeGroup'),
     modeDesc: document.getElementById('modeDesc'),
+    bgmGroup: document.getElementById('bgmGroup'),
     btnApplySettings: document.getElementById('btnApplySettings'),
     resultModal: document.getElementById('resultModal'),
     resultBadge: document.getElementById('resultBadge'),
@@ -147,6 +148,9 @@
       if (typeof prefs.sound === 'boolean') {
         audio.setEnabled(prefs.sound);
       }
+      if (typeof prefs.bgm === 'boolean') {
+        audio.setBgmEnabled(prefs.bgm);
+      }
     } catch (_) {
       // ignore storage errors
     }
@@ -157,7 +161,8 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         difficulty: game.difficulty,
         mode: game.mode,
-        sound: audio.enabled
+        sound: audio.enabled,
+        bgm: audio.bgmEnabled
       }));
     } catch (_) {
       // ignore storage errors
@@ -635,6 +640,16 @@
     }
   }
 
+  function syncBgmToPhase() {
+    if (game.phase === 'battle') {
+      audio.setBgmMode('battle');
+    } else if (game.phase === 'deploy') {
+      audio.setBgmMode('deploy');
+    } else {
+      audio.setBgmMode('off');
+    }
+  }
+
   function renderAll() {
     renderBoard(dom.playerGrid, game.playerBoard, game.playerShips, false);
     renderBoard(dom.enemyGrid, game.enemyBoard, game.enemyShips, true);
@@ -643,6 +658,7 @@
     renderShipSelector();
     renderControls();
     renderStatus();
+    syncBgmToPhase();
   }
 
   function startNewGame() {
@@ -862,6 +878,12 @@
       btn.classList.toggle('active', btn.dataset.mode === pendingMode);
     });
     dom.modeDesc.textContent = MODE_INFO[pendingMode];
+
+    if (dom.bgmGroup) {
+      dom.bgmGroup.querySelectorAll('.seg-btn').forEach(btn => {
+        btn.classList.toggle('active', (btn.dataset.bgm === 'on') === audio.bgmEnabled);
+      });
+    }
 
     dom.inputUpdateRepo.value = updater.repo;
   }
@@ -1154,6 +1176,29 @@
       if (!btn) return;
       pendingMode = btn.dataset.mode;
       syncSettingsModal();
+    });
+
+    if (dom.bgmGroup) {
+      dom.bgmGroup.addEventListener('click', e => {
+        const btn = e.target.closest('.seg-btn');
+        if (!btn) return;
+        audio.setBgmEnabled(btn.dataset.bgm === 'on');
+        savePrefs();
+        syncSettingsModal();
+      });
+    }
+
+    // 最初のユーザー操作で Web Audio BGM を安全にアンロック開始
+    const unlockAudioOnce = () => {
+      audio.unlock();
+      document.removeEventListener('pointerdown', unlockAudioOnce);
+      document.removeEventListener('keydown', unlockAudioOnce);
+    };
+    document.addEventListener('pointerdown', unlockAudioOnce, { passive: true });
+    document.addEventListener('keydown', unlockAudioOnce, { passive: true });
+
+    document.addEventListener('visibilitychange', () => {
+      audio.setHidden(document.hidden);
     });
 
     dom.btnApplySettings.addEventListener('click', () => {

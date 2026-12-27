@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>NAVAL COMMAND — 戦術ソナー海戦</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="css/style.css?v=9">
+  <link rel="stylesheet" href="css/style.css?v=10">
 </head>
 <body>
   <div class="crt-overlay" aria-hidden="true"></div>
@@ -19,7 +19,7 @@
       <div class="brand">
         <div class="radar-dot" aria-hidden="true"></div>
         <div class="brand-text">
-          <h1 class="brand-title">NAVAL COMMAND <span class="app-ver" id="headerVersion">v1.2.3</span></h1>
+          <h1 class="brand-title">NAVAL COMMAND <span class="app-ver" id="headerVersion">v1.3.0</span></h1>
           <span class="brand-sub">TACTICAL SONAR BATTLESHIP</span>
         </div>
       </div>
@@ -369,10 +369,18 @@
           <p class="setting-desc" id="modeDesc">1戦につき各1回「ソナー探査(3×3)」と「十字一斉射撃(5マス)」が使えます。</p>
         </div>
 
+        <div class="setting-block">
+          <label class="setting-label">海戦BGM</label>
+          <div class="segmented" id="bgmGroup">
+            <button type="button" class="seg-btn active" data-bgm="on">BGM ON<small>戦術ソナー曲</small></button>
+            <button type="button" class="seg-btn" data-bgm="off">BGM OFF<small>効果音のみ</small></button>
+          </div>
+        </div>
+
         <div class="setting-block update-setting-block">
           <div class="update-setting-head">
             <label class="setting-label" for="inputUpdateRepo">アップデート確認（GitHub Releases）</label>
-            <span class="ver-pill" id="settingsVersion">現在 v1.2.3</span>
+            <span class="ver-pill" id="settingsVersion">現在 v1.3.0</span>
           </div>
           <div class="update-repo-row">
             <input type="text" class="repo-input" id="inputUpdateRepo" placeholder="owner/repo" autocomplete="off" spellcheck="false">
@@ -419,11 +427,11 @@
   <!-- トースト通知（撃沈アラートなど） -->
   <div class="toast-banner hidden" id="toastBanner" role="alert"></div>
 
-  <script src="js/audio.js?v=9"></script>
-  <script src="js/ai.js?v=9"></script>
-  <script src="js/game.js?v=9"></script>
-  <script src="js/updater.js?v=9"></script>
-  <script src="js/online.js?v=9"></script>
-  <script src="js/ui.js?v=9"></script>
+  <script src="js/audio.js?v=10"></script>
+  <script src="js/ai.js?v=10"></script>
+  <script src="js/game.js?v=10"></script>
+  <script src="js/updater.js?v=10"></script>
+  <script src="js/online.js?v=10"></script>
+  <script src="js/ui.js?v=10"></script>
 </body>
 </html>
